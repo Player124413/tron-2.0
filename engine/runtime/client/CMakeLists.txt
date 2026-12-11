@@ -318,17 +318,18 @@ else(WIN32)
 endif(WIN32)
 
 if (ENABLE_OPENAL)
+	# Both the folders and the libraries are needed: openal.cpp includes <AL/al.h>, and mpg123.h comes
+	# from the other prefix. On Android platform/android/cmake/android-deps.cmake builds both for this
+	# ABI and sets OPENAL_* and MPG123_*; elsewhere find_package of the tree sets the same variables.
+	include_directories(
+		${OPENAL_INCLUDEDIR}
+		${MPG123_INCLUDEDIR})
+	set(libs ${libs}
+		${OPENAL_LINK_LIBRARIES}
+		${MPG123_LINK_LIBRARIES})
 	if(ANDROID)
-		# platform/android/cmake/android-deps.cmake built OpenAL Soft and mpg123 for this ABI and put
-		# their headers and static libraries in OPENAL_* and MPG123_*.
-		set(libs ${libs} ${OPENAL_LINK_LIBRARIES} ${MPG123_LINK_LIBRARIES} OpenSLES)
-	else()
-		include_directories(
-			${OPENAL_INCLUDEDIR}
-			${MPG123_INCLUDEDIR})
-		set(libs ${libs}
-			${OPENAL_LINK_LIBRARIES}
-			${MPG123_LINK_LIBRARIES})
+		# The device plays through OpenSL ES, which the NDK ships as a system library.
+		set(libs ${libs} OpenSLES)
 	endif()
 endif (ENABLE_OPENAL)
 
