@@ -93,32 +93,34 @@ stage_assets() {
 # The game modules, as the native library folder of the package: Android loads them from there and only
 # by a name without a path.
 stage_modules() {
-  # The CMake tree that gradle made for the ABI.
-  local engine
-  engine=$(find "$NATIVE" -type f -name libmain.so -path "*$ABI*" -print -quit 2>/dev/null || true)
-  if [ -z "$engine" ]; then
-    echo "No libmain.so for $ABI under $NATIVE" >&2
+  # The libraries that CMake wrote for the ABI. The layout of app/.cxx has changed between the versions
+  # of the plugin, so they are found by name; the build of one ABI is one tree, and there is no second
+  # copy of them in it.
+  local libs="libmain.so libCShell.so libCRes.so libObject.so libClientFx.so"
+  local found
+  found=$(find "$NATIVE" -type f \( -name libmain.so -o -name libCShell.so -o -name libCRes.so \
+                                  -o -name libObject.so -o -name libClientFx.so \) \
+                -path "*$ABI*" -print 2>/dev/null || true)
+  if [ -z "$found" ]; then
+    echo "No native libraries for $ABI under $NATIVE" >&2
     echo "Run without --no-native first (gradle builds the native part)." >&2
     exit 1
   fi
-  local tree
-  tree=$(dirname "$engine")
   rm -rf "$JNILIBS"
   mkdir -p "$JNILIBS/$ABI"
-  local mod
-  for mod in engine/runtime/client/libmain.so \
-             game/client/libCShell.so game/res/client/libCRes.so \
-             game/server/libObject.so game/clientfx/libClientFx.so; do
-    local src="$tree/$mod"
-    if [ ! -f "$src" ]; then
-      echo "Missing $src (was the native build of $ABI done?)" >&2
+  local lib
+  for lib in $libs; do
+    local src
+    src=$(printf '%s\n' "$found" | grep -E "/$lib$" | head -1)
+    if [ -z "$src" ]; then
+      echo "Missing $lib in the native build of $ABI" >&2
       exit 1
     fi
-    cp "$src" "$JNILIBS/$ABI/$(basename "$mod")"
-    echo "  $(basename "$mod")"
+    cp "$src" "$JNILIBS/$ABI/$lib"
+    echo "  $lib"
   done
   # SDL2 is the activity's library: SDLActivity loads it before the engine, and the engine links it.
-  local deps="${ANDROID_DEPS_DIR:-$tree/_deps}/$ABI/sdl2/lib/libSDL2.so"
+  local deps="${ANDROID_DEPS_DIR:-$ANDROID/app/.deps}/$ABI/sdl2/lib/libSDL2.so"
   if [ ! -f "$deps" ]; then
     echo "Missing $deps (was the native build of $ABI done?)" >&2
     exit 1

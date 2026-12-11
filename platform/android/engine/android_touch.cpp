@@ -7,6 +7,15 @@
 // lt_android_touch_pump() (called by CClientMgr::Update before it polls) pushes them. The client then
 // handles them as it handles a keyboard and a mouse.
 //
+// SDL turns a finger into a mouse by itself: an absolute position, and the left button down on the
+// press and up on the release. The game reads the left button as fire, so a tap anywhere would shoot,
+// and the absolute position of the finger is no use to a first-person view. Both would also fight with
+// the events of the overlay. SDL_HINT_TOUCH_MOUSE_EVENTS goes off, and the overlay makes the mouse that
+// the game and its menus need: the position of the finger for a menu, the motion of it for the view,
+// and the FIRE zone for the button. The menus are the states of the game where it draws a cursor, and
+// the touch screen has no cursor to draw, so in those states the whole screen is a mouse and the press
+// is the click.
+//
 // The zones are placed in fractions of the window, because the game picture is scaled with its aspect
 // and the letterbox bars do not matter to a thumb. A finger that starts on a zone takes it; a finger
 // that starts anywhere else turns the view, so the whole screen works as the touchpad of a mouse.
@@ -17,6 +26,10 @@
 #include <vector>
 
 #include <SDL.h>
+
+#include "iclientshell.h" // g_pLTClient
+#include "iltclient.h"
+#include "iltcursor.h"
 
 #if defined(__ANDROID__)
 #include <android/log.h>
@@ -29,7 +42,7 @@ namespace
 enum ZoneKind
 {
     ZONE_KEY,  // presses a key while the finger is down
-    ZONE_FIRE, // presses the left mouse button
+    ZONE_FIRE, // presses the left mouse button, in the game only
     ZONE_LOOK, // turns the view with the motion of the finger
 };
 
@@ -69,6 +82,20 @@ std::vector<SDL_Event> g_Pending;
 
 int g_Width = 0, g_Height = 0;
 
+// The game asks the engine for a cursor in its menus (CursorMgr.cpp: SetCursorMode(CM_Hardware)) and
+// turns it off in the game (CM_None). The engine keeps the request, and it is the only part of the game
+// that this file can see: the engine is libmain.so and the game is a module that it loads. So a cursor
+// mode other than CM_None means "a menu is up": the whole screen is the mouse there, and a press is a
+// click. With CM_None the mouse is the view, as on a desktop.
+bool MenuHasCursor()
+{
+    ILTCursor *pCursor = g_pLTClient ? g_pLTClient->Cursor() : nullptr;
+    if (!pCursor)
+        return true; // before the engine is up: the first screen is a menu
+    CursorMode eMode = CM_None;
+    return pCursor->GetCursorMode(eMode) == LT_OK && eMode != CM_None;
+}
+
 const Zone *ZoneAt(float fx, float fy)
 {
     for (const Zone &zone : g_Zones)
@@ -100,6 +127,20 @@ void QueueMouseButton(bool bDown)
     g_Pending.push_back(e);
 }
 
+// The position of a finger, in pixels of the window: the menus draw their cursor there.
+void QueueMouseTo(float fx, float fy)
+{
+    if (g_Width <= 0 || g_Height <= 0)
+        return;
+    SDL_Event e;
+    memset(&e, 0, sizeof(e));
+    e.type = SDL_MOUSEMOTION;
+    e.motion.x = (int)(fx * g_Width);
+    e.motion.y = (int)(fy * g_Height);
+    g_Pending.push_back(e);
+}
+
+// The motion of a finger, in pixels: the game turns the view with the relative motion of the mouse.
 void QueueMouseMotion(float dx, float dy)
 {
     const int nX = (int)lroundf(dx), nY = (int)lroundf(dy);
@@ -111,6 +152,14 @@ void QueueMouseMotion(float dx, float dy)
     e.motion.xrel = nX;
     e.motion.yrel = nY;
     g_Pending.push_back(e);
+}
+
+void ReleaseTouch(const Touch &touch)
+{
+    if (touch.pZone && touch.pZone->kind == ZONE_KEY)
+        QueueKey(touch.pZone->key, false);
+    else if (touch.pZone && touch.pZone->kind == ZONE_FIRE)
+        QueueMouseButton(false);
 }
 
 int EventWatch(void *, SDL_Event *pEvent)
@@ -128,8 +177,11 @@ int EventWatch(void *, SDL_Event *pEvent)
     case SDL_FINGERDOWN:
     {
         // The position is normalized to the window, 0..1.
-        const Zone *pZone = ZoneAt(pEvent->tfinger.x, pEvent->tfinger.y);
-        Touch touch{pEvent->tfinger.fingerId, pZone, pEvent->tfinger.x, pEvent->tfinger.y};
+        const float fx = pEvent->tfinger.x, fy = pEvent->tfinger.y;
+        const bool bMenu = MenuHasCursor();
+        // A menu takes any press as a click, as a mouse would: no zone is in the way of its buttons.
+        const Zone *pZone = bMenu ? nullptr : ZoneAt(fx, fy);
+        Touch touch{pEvent->tfinger.fingerId, pZone, fx, fy};
         g_Touches.push_back(touch);
         if (pZone && pZone->kind == ZONE_KEY)
             QueueKey(pZone->key, true);
@@ -146,12 +198,17 @@ int EventWatch(void *, SDL_Event *pEvent)
             if (touch.id != pEvent->tfinger.fingerId)
                 continue;
             const bool bLook = (touch.pZone == nullptr || touch.pZone->kind == ZONE_LOOK);
-            if (bLook && g_Width > 0 && g_Height > 0)
+            if (bLook)
             {
-                // A finger that crosses the screen turns the view by the same amount on every
-                // device: the motion is in pixels of the screen.
-                QueueMouseMotion((pEvent->tfinger.x - touch.lastX) * g_Width,
-                    (pEvent->tfinger.y - touch.lastY) * g_Height);
+                if (MenuHasCursor())
+                    QueueMouseTo(pEvent->tfinger.x, pEvent->tfinger.y);
+                else if (g_Width > 0 && g_Height > 0)
+                {
+                    // A finger that crosses the screen turns the view by the same amount on every
+                    // device: the motion is in pixels of the screen.
+                    QueueMouseMotion((pEvent->tfinger.x - touch.lastX) * g_Width,
+                        (pEvent->tfinger.y - touch.lastY) * g_Height);
+                }
                 touch.lastX = pEvent->tfinger.x;
                 touch.lastY = pEvent->tfinger.y;
             }
@@ -167,10 +224,7 @@ int EventWatch(void *, SDL_Event *pEvent)
             Touch &touch = g_Touches[i];
             if (touch.id != pEvent->tfinger.fingerId)
                 continue;
-            if (touch.pZone && touch.pZone->kind == ZONE_KEY)
-                QueueKey(touch.pZone->key, false);
-            else if (touch.pZone && touch.pZone->kind == ZONE_FIRE)
-                QueueMouseButton(false);
+            ReleaseTouch(touch);
             g_Touches.erase(g_Touches.begin() + i);
             break;
         }
@@ -187,6 +241,10 @@ int EventWatch(void *, SDL_Event *pEvent)
 
 extern "C" void lt_android_touch_init()
 {
+    // SDL makes a mouse of every finger of its own: an absolute position on the press, and the left
+    // button with it. Both would fight with the events of the zones, and a tap of a motion pad would
+    // shoot. The overlay supplies what the game reads (see the top of this file).
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_AddEventWatch(EventWatch, nullptr);
 }
 

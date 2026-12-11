@@ -28,7 +28,11 @@ android {
         externalNativeBuild {
             cmake {
                 // ARMv7 has no 64-bit types in the NDK's libc++ unless this is on.
-                arguments "-DANDROID_STL=c++_static", "-DANDROID_PLATFORM=android-19"
+                // The dependencies (SDL2, OpenAL Soft, mpg123, the dxvk headers) are built once per ABI
+                // into one folder under the app, so that they survive a clean of the CMake trees and
+                // platform/android/build.sh finds libSDL2.so without knowing the layout of .cxx.
+                arguments "-DANDROID_STL=c++_static", "-DANDROID_PLATFORM=android-19",
+                          "-DANDROID_DEPS_DIR=" + (System.getenv("ANDROID_DEPS_DIR") ?: new File(projectDir, ".deps").absolutePath)
             }
         }
     }
@@ -49,7 +53,8 @@ android {
             assets.srcDirs = [System.getenv("TRON_ANDROID_ASSETS") ?: "src/main/assets"]
             // The game modules are shared objects: the packager takes them from jniLibs, so they land in
             // the native library folder, the only place where Android lets an app dlopen them.
-            jniLibs.srcDirs = [System.getenv("TRON_ANDROID_JNILIBS") ?: "../../build-android-modules"]
+            // build.sh stages them in src/main/jniLibs (TRON_ANDROID_JNILIBS moves both ends).
+            jniLibs.srcDirs = [System.getenv("TRON_ANDROID_JNILIBS") ?: "src/main/jniLibs"]
         }
     }
 

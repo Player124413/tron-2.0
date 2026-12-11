@@ -12,3 +12,13 @@ Rez
 # Release archives (tools/release/make-release.sh)
 /dist/
 /.ccache/
+# Android build (platform/android/build.sh): gradle, the CMake trees, the dependencies and the
+# staged game data and libraries.
+platform/android/.gradle/
+platform/android/build/
+platform/android/app/build/
+platform/android/app/.cxx/
+platform/android/app/.deps/
+platform/android/app/src/main/assets/
+platform/android/app/src/main/jniLibs/
+platform/android/local.properties
