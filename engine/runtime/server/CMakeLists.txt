@@ -1,6 +1,9 @@
 project(DLL_Server)
 
-add_definitions(-DDE_SERVER_COMPILE -DDIRECTENGINE_COMPILE -DSTDLITH_ALLOC_OVERRIDE -DLT15_COMPAT -DNO_PRAGMA_LIBS)
+# DE_SERVER_COMPILE is what the sources test: LT_NO_RENDERER tells the shared linux sys layer that
+# this library has no renderer, so a check of g_Render in it would be a symbol the linker cannot find.
+add_definitions(-DDE_SERVER_COMPILE -DDIRECTENGINE_COMPILE -DSTDLITH_ALLOC_OVERRIDE -DLT15_COMPAT -DNO_PRAGMA_LIBS
+	-DLT_NO_RENDERER)
 
 if (ENABLE_DXVK)
 	include_directories(${DXVK_INCLUDE_DIRS})

@@ -625,8 +625,13 @@ void* dsi_GetMainWindow()
 
 LTRESULT dsi_DoErrorMessage(const char *pMessage)
 {
+    // g_Render belongs to the renderer of the client, and the shared library of the server links
+    // neither the renderer nor render.cpp. A server has no window for a message box anyway, so the
+    // check exists only where the renderer does.
+#ifndef LT_NO_RENDERER
     if (!g_Render.m_bInitted)
         dsi_MessageBox(pMessage, g_ClientGlob.m_WndCaption);
+#endif
     return LT_OK;
 }
 
