@@ -11,8 +11,9 @@ overlay of zones that press keys and turn the view. See [Touch controls](#touch-
 
 ## Requirements
 
-- Android SDK with the platform of API 34, and Android NDK `26.3.11579264` (the version in
-  `platform/android/app/build.gradle`; `ANDROID_NDK_VERSION` changes it).
+- Android SDK with the platform of API 34, and Android NDK `26.3.11579264` (r26d, the version in
+  `platform/android/app/build.gradle`; `ANDROID_NDK_VERSION` changes it). The app runs on Android 5.0
+  (API 21) and later: NDK r26 is the first LTS line without KitKat, and r26d is the current one.
 - JDK 17. Gradle 8.2.1 comes with the project: `platform/android/gradlew` is a shell script that
   downloads the distribution on the first run, so no wrapper jar is in the repository.
 - Node.js: the build generates the Direct3D 9 base classes of the subset (`platform/gles/gen-d3d9-unsupported.mjs`),
@@ -201,3 +202,24 @@ package to save space; `build.sh` copies it when the retail folder has it.
 | No sound | The audio session of the app is taken. `adb logcat -s Lithtech:V` logs the backend that OpenAL chose. |
 | The picture is slow | Lower the resolution with `+ScreenWidth 1280 +ScreenHeight 720`, or set the option of the performance menu. |
 | A touch does nothing in a menu | The menu has no cursor: the press is a click at the position of the finger, and the buttons of retail Tron are at fixed positions of the screen. |
+
+## Continuous integration
+
+`.github/workflows/build.yml` has an `android` job next to the Linux, macOS and browser ones. It
+installs the SDK, the build tools, NDK r26d and JDK 17, caches the dependencies that
+`platform/android/cmake/android-deps.cmake` builds (keyed by that file), then runs the same release
+step as the other platforms with `RELEASE_TARGETS=android-arm64` and `TRON_NO_RETAIL=1`. The artifact
+is `dist/tron2-<version>-android-arm64.apk`, and the retail and path checks read it as the zip that it
+is, so a release APK can never carry the game data.
+
+Three things of the job are not obvious, and each of them breaks the build when it is left out:
+
+- **ccache has to be installed.** The workflow exports `CMAKE_<LANG>_COMPILER_LAUNCHER=ccache` for
+  every job, and CMake fails the configure of a nested project when the launcher does not exist. The
+  nested builds of SDL2 and OpenAL Soft therefore run with the launcher unset
+  (`cmake -E env --unset=...`), and the job installs ccache for the main build.
+- **The licences are accepted by the job, not by `setup-android`.** The action answers a fixed number
+  of `sdkmanager --licenses` prompts, and cmdline-tools 16 asks more than that; the job runs
+  `yes | sdkmanager --licenses` and names its packages itself.
+- **The CMake version is exact.** AGP installs the package `cmake;<version>`, so `3.22.1` works and a
+  range such as `3.22.1+` names a package that does not exist.

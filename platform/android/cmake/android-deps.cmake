@@ -36,10 +36,20 @@ endfunction()
 
 # Runs a build in a sub folder with the NDK toolchain of this configure, and logs it to a file.
 # The Android toolchain needs the same arguments for a nested build as for the main one.
+# A compiler launcher of the outer build (ccache, in CI) reaches the nested projects as a variable of
+# the environment, and an environment variable beats a -D of the same name: it has to be unset, not
+# overridden. It is also meaningless there, because the nested project compiles with the NDK's clang.
+# -E env --unset needs CMake 3.17; gradle installs the 3.22 of app/build.gradle.
+if(CMAKE_VERSION VERSION_LESS 3.17)
+  message(FATAL_ERROR "The Android build needs CMake 3.17 or later for 'cmake -E env --unset' (the version that app/build.gradle asks for is 3.22.1)")
+endif()
+set(_lt_no_launcher "${CMAKE_COMMAND}" -E env
+  "--unset=CMAKE_C_COMPILER_LAUNCHER" "--unset=CMAKE_CXX_COMPILER_LAUNCHER")
+
 function(lt_android_build name source_dir build_dir log_file)
   file(MAKE_DIRECTORY "${build_dir}")
   execute_process(
-    COMMAND "${CMAKE_COMMAND}"
+    COMMAND ${_lt_no_launcher} "${CMAKE_COMMAND}"
       -S "${source_dir}" -B "${build_dir}"
       "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"
       "-DANDROID_ABI=${ANDROID_ABI}"
@@ -50,7 +60,7 @@ function(lt_android_build name source_dir build_dir log_file)
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Configure of ${name} failed, see ${log_file}")
   endif()
-  execute_process(COMMAND "${CMAKE_COMMAND}" --build "${build_dir}" --parallel
+  execute_process(COMMAND ${_lt_no_launcher} "${CMAKE_COMMAND}" --build "${build_dir}" --parallel
     RESULT_VARIABLE _r OUTPUT_FILE "${log_file}" APPEND ERROR_FILE "${log_file}")
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Build of ${name} failed, see ${log_file}")

@@ -15,7 +15,9 @@ android {
         if (buildAsApplication) {
             applicationId "org.tron2.android"
         }
-        minSdk 19
+        // NDK r26 is the oldest LTS that is still current, and it supports API 21 and later: KitKat
+        // (19 and 20) went out with r25. The engine needs no API that is newer than 21.
+        minSdk 21
         targetSdk 34
         versionCode 1
         versionName System.getenv("TRON_ANDROID_VERSION") ?: "1.0"
@@ -31,7 +33,7 @@ android {
                 // The dependencies (SDL2, OpenAL Soft, mpg123, the dxvk headers) are built once per ABI
                 // into one folder under the app, so that they survive a clean of the CMake trees and
                 // platform/android/build.sh finds libSDL2.so without knowing the layout of .cxx.
-                arguments "-DANDROID_STL=c++_static", "-DANDROID_PLATFORM=android-19",
+                arguments "-DANDROID_STL=c++_static", "-DANDROID_PLATFORM=android-21",
                           "-DANDROID_DEPS_DIR=" + (System.getenv("ANDROID_DEPS_DIR") ?: new File(projectDir, ".deps").absolutePath)
             }
         }
@@ -43,7 +45,9 @@ android {
             // renderer have one build description on every platform. On ANDROID it takes the branch
             // that builds SDL2, OpenAL Soft and mpg123 through platform/android/cmake/android-deps.cmake.
             path "../../../CMakeLists.txt"
-            version System.getenv("CMAKE_VERSION") ?: "3.22.1+"
+            // An exact version: AGP installs the package cmake;<version> from the SDK, and a range such
+            // as "3.22.1+" names a package that does not exist. AGP 8.1 comes with 3.22.1.
+            version System.getenv("CMAKE_VERSION") ?: "3.22.1"
         }
     }
 

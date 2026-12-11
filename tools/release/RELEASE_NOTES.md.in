@@ -16,7 +16,7 @@ version 1.042. Read the guide: [Getting started](@GUIDE@).
 | `tron2-@VERSION@-linux-x86_64.AppImage` | Linux x86_64, one file for most distributions: glibc @GLIBC_APPIMAGE_X86_64@ or later (Ubuntu 22.04, Debian 12, Fedora 36 and newer), Vulkan |
 | `tron2-@VERSION@-linux-arm64.AppImage` | Linux arm64, the same: glibc @GLIBC_APPIMAGE_ARM64@ or later, Vulkan |
 | `tron2-@VERSION@-web.zip` | Chrome, Firefox or Safari, with a small local server (Node.js) |
-| `tron2-@VERSION@-android-arm64.apk` | Android 4.4 (API 19) or later on arm64. Debug-signed, with no game data: see the guide for the copy of your files. |
+| `tron2-@VERSION@-android-arm64.apk` | Android 5.0 (API 21) or later on arm64. Debug-signed, with no game data: see the guide for the copy of your files. |
 | `SHA256SUMS` | the SHA-256 of each file |
 
 On Debian 13 (trixie) and its derivatives, the Linux build needs these packages:

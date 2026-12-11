@@ -399,9 +399,8 @@ build_android() {
 # The APK of the debug variant is the release artifact: the release APKs need a signing key, and the
 # package holds no retail data either way, which the check of the archives confirms.
 make_android() {
-  local apk
-  apk=$(find platform/android/app/build/outputs/apk -name "*.apk" -print -quit)
-  [ -n "$apk" ] || die "no APK under platform/android/app/build/outputs/apk"
+  local apk=platform/android/app/build/outputs/apk/debug/app-debug.apk
+  [ -f "$apk" ] || die "no $apk: the Android build did not package it"
   say "android: $apk"
   cp "$apk" "$dist/tron2-$version-android-arm64.apk"
 }

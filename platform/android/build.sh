@@ -130,7 +130,11 @@ stage_modules() {
   echo "Modules staged in $JNILIBS/$ABI"
 }
 
-export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+# Gradle finds the SDK through ANDROID_HOME (or sdk.dir in local.properties), and the NDK through
+# ANDROID_NDK_HOME or the ndkVersion of app/build.gradle. This script and adb read ANDROID_SDK_ROOT.
+# Fill in whichever of the two the environment has, so that one variable is enough.
+export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
 if [ "$build" = 1 ]; then
   # The native part first: the modules come out of the CMake tree that gradle makes, and the package
   # takes them from jniLibs, so they are staged before the packaging run.
@@ -144,10 +148,13 @@ stage_modules
 echo "gradle: the package"
 ( cd "$ANDROID" && ./gradlew --no-daemon -PabiFilters="$ABI" assembleDebug )
 
-# The APK: one per variant. assembleDebug puts it in app/build/outputs/apk/debug.
-APK=$(find "$ANDROID/app/build/outputs/apk" -name "*.apk" -print -quit)
-if [ -z "$APK" ]; then
-  echo "No APK under $ANDROID/app/build/outputs/apk" >&2
+# The APK: one per variant. assembleDebug puts it in app/build/outputs/apk/debug, and a build of an
+# earlier version can leave the same file there: the file name alone does not prove that the packaging
+# ran, so the build asks for the debug APK by its full name and checks that it is newer than the
+# libraries that were staged for it.
+APK="$ANDROID/app/build/outputs/apk/debug/app-debug.apk"
+if [ ! -f "$APK" ]; then
+  echo "No $APK: the packaging step did not write it" >&2
   exit 1
 fi
 echo "Package: $APK ($(du -h "$APK" | cut -f1))"
