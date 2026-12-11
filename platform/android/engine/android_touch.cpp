@@ -29,7 +29,7 @@
 
 #include "iltclient.h"
 #include "iltcursor.h"
-#include "iltmodule.h" // define_holder
+#include "ltmodule.h" // define_holder
 
 #if defined(__ANDROID__)
 #include <android/log.h>
