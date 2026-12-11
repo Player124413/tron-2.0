@@ -24,7 +24,8 @@
 #
 # Environment:
 #   RELEASE_TARGETS      the archives to make (default: "macos-arm64 linux-x86_64 linux-arm64 appimage-x86_64
-#                        appimage-arm64 web")
+#                        appimage-arm64 web"). android-arm64 needs the SDK and the NDK, so it is opt-in for
+#                        a run of "all", and the Android job of build.yml names it on its own.
 #   MACOS_BUILD          the macOS build dir (build-macos-release)
 #   MACOS_MIN            the oldest macOS that the app supports (15.0). Every Mach-O of the app must have this
 #                        minos, the Homebrew libraries too. The CI release meets it (Homebrew of the macos-15
@@ -51,7 +52,7 @@ macos_build=${MACOS_BUILD:-build-macos-release}
 macos_min=${MACOS_MIN:-15.0}
 web_volume=${WEB_BUILD_VOLUME:-web-engine-build}
 retail_sha256=${RETAIL_SHA256:-$here/retail-sha256.txt}
-targets=${RELEASE_TARGETS:-macos-arm64 linux-x86_64 linux-arm64 appimage-x86_64 appimage-arm64 web android-arm64}
+targets=${RELEASE_TARGETS:-macos-arm64 linux-x86_64 linux-arm64 appimage-x86_64 appimage-arm64 web}
 emsdk_image=emscripten/emsdk:7.0.1-arm64
 dist="$root/dist/$version"
 meta="$dist/meta"

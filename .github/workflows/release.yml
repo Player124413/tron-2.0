@@ -46,6 +46,8 @@ jobs:
       - name: Release notes, SHA256SUMS, retail and path checks
         env:
           RELEASE_STEP: finish
+          # The step that writes the notes lists the archives of the release, so it names them.
+          RELEASE_TARGETS: macos-arm64 linux-x86_64 linux-arm64 appimage-x86_64 appimage-arm64 web android-arm64
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends squashfs-tools >/dev/null
           tools/release/make-release.sh "$VERSION"
