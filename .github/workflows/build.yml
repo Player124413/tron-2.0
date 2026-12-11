@@ -208,10 +208,28 @@ jobs:
         # ccache is not a library of the image, and the workflow exports CMAKE_<LANG>_COMPILER_LAUNCHER
         # for every job: without it here, the configure of the nested projects of the Android build
         # fails with "CMAKE_C_COMPILER_LAUNCHER is not a full path".
+        # The image of ubuntu-24.04 already carries ninja and ccache, and apt-get update fails with
+        # code 100 whenever one repository of the list of the image is gone, which has nothing to do
+        # with this build. So the update runs only when something is really missing, it retries, and
+        # a failure prints the reason instead of ending the job with a bare exit code.
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ninja-build ccache
+          set -x
+          missing=""
+          command -v ninja  >/dev/null || missing="$missing ninja-build"
+          command -v ccache >/dev/null || missing="$missing ccache"
+          if [ -n "$missing" ]; then
+            echo "apt will install:$missing"
+            if ! out=$(sudo apt-get update -qq -o Acquire::Retries=5 2>&1); then
+              echo "::error::apt-get update failed"; echo "$out" | tail -40; exit 1
+            fi
+            if ! out=$(sudo apt-get install -y -qq -o Acquire::Retries=5 $missing 2>&1); then
+              echo "::error::apt-get install failed"; echo "$out" | tail -40; exit 1
+            fi
+          else
+            echo "ninja and ccache are already in the image"
+          fi
           command -v node >/dev/null || { curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y -qq nodejs; }
+          ninja --version; ccache --version | head -1; node --version
       - name: Cache the Android dependencies
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
