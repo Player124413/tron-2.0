@@ -203,9 +203,20 @@ if(NOT EXISTS "${_mpg123_stamp}")
     set(_mpg123_arch "x86")
     set(_mpg123_host "i686-linux-android")
   endif()
+  # The clang of the NDK compiles for the host of the runner unless a --target or a wrapper of the
+  # triplet names the device. The toolchain gives a plain path of clang, so the wrapper is worked out
+  # here the way the NDK names it: <host><api>-clang, a script next to clang that adds the target,
+  # the sysroot and the api level. The wrapper is a script, so it also satisfies the test of configure
+  # for an executable compiler, which a bare clang of the NDK does not pass in a cross build.
+  get_filename_component(_ndk_bin "${CMAKE_C_COMPILER}" DIRECTORY)
+  string(REGEX MATCH "[0-9]+$" _ndk_api "${ANDROID_PLATFORM}")
+  set(_mpg123_cc "${_ndk_bin}/${_mpg123_host}${_ndk_api}-clang")
+  if(NOT EXISTS "${_mpg123_cc}")
+    message(FATAL_ERROR "The NDK has no ${_mpg123_host}${_ndk_api}-clang next to ${CMAKE_C_COMPILER}")
+  endif()
   execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env
-      "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" "RANLIB=${CMAKE_RANLIB}" "STRIP=${CMAKE_STRIP}"
+      "CC=${_mpg123_cc}" "AR=${CMAKE_AR}" "RANLIB=${CMAKE_RANLIB}" "STRIP=${CMAKE_STRIP}"
       "CFLAGS=-O2 -fPIC --sysroot=${CMAKE_SYSROOT}"
       "LDFLAGS=--sysroot=${CMAKE_SYSROOT}"
       "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}/configure"
