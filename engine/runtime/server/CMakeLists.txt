@@ -116,6 +116,10 @@ if(WIN32)
 else(WIN32)
 	set(libsources ${libsources}
 		../kernel/net/src/sys/linux/udpdriver.cpp
+		# udpdriver starts its listen thread through CLinux_LTThread::Create, and the vtable of the
+		# class needs the body of every method: without this file the server has an undefined symbol
+		# and the linker stops the shared library of the whole server.
+		../kernel/net/src/sys/linux/linux_ltthread.cpp
 		../kernel/src/sys/linux/bindmgr.cpp
 		../kernel/src/sys/linux/dutil.cpp
 		../kernel/src/sys/linux/stringmgr.cpp
@@ -128,7 +132,10 @@ else(WIN32)
 		../kernel/src/sys/linux/ltlibraryloader.cpp
 		../kernel/src/sys/linux/ltthread.cpp
 		../kernel/src/sys/linux/streamsim.cpp
-		../kernel/src/sys/linux/timemgr.cpp)
+		../kernel/src/sys/linux/timemgr.cpp
+		# ModelPiece::CreateModelRenderObject is the factory that model_load calls; the windows branch
+		# takes the direct3d one, and linux has its own.
+		../model/src/sys/linux/linuxmodel_load.cpp)
 endif(WIN32)
 
 include_directories(src
