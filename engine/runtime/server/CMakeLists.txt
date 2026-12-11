@@ -207,4 +207,7 @@ endif(WIN32)
 
 if(LINUX)
     set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-fpermissive -fPIC")
+    # linuxdsys shows a message box and timemgr reads the clock, both through SDL2, and the block
+    # above only took the include folders of the library. The client links it the same way.
+    target_link_libraries(${PROJECT_NAME} ${SDL2_LIBRARIES})
 endif(LINUX)
