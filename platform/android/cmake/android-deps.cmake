@@ -46,22 +46,34 @@ endif()
 set(_lt_no_launcher "${CMAKE_COMMAND}" -E env
   "--unset=CMAKE_C_COMPILER_LAUNCHER" "--unset=CMAKE_CXX_COMPILER_LAUNCHER")
 
+# execute_process has no append: OUTPUT_APPEND and ERROR_APPEND are not arguments of it, and a second
+# OUTPUT_FILE truncates the log of the configure. The text goes to a variable instead, and a file(APPEND)
+# puts it at the end of the log of the library, which is what a person reads when the build fails.
+# The result of the command is saved separately, so a caller keeps the exit code and the text.
+function(lt_android_run log_file out_var result_var)
+  execute_process(COMMAND ${ARGN}
+    RESULT_VARIABLE _r OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+  file(APPEND "${log_file}" "${_out}${_err}")
+  set(${out_var} "${_out}${_err}" PARENT_SCOPE)
+  set(${result_var} "${_r}" PARENT_SCOPE)
+endfunction()
+
 function(lt_android_build name source_dir build_dir log_file)
   file(MAKE_DIRECTORY "${build_dir}")
-  execute_process(
-    COMMAND ${_lt_no_launcher} "${CMAKE_COMMAND}"
+  file(WRITE "${log_file}" "")
+  lt_android_run("${log_file}" _out _r
+    ${_lt_no_launcher} "${CMAKE_COMMAND}"
       -S "${source_dir}" -B "${build_dir}"
       "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"
       "-DANDROID_ABI=${ANDROID_ABI}"
       "-DANDROID_PLATFORM=${ANDROID_PLATFORM}"
       "-DCMAKE_BUILD_TYPE=Release"
-      ${ARGN}
-    RESULT_VARIABLE _r OUTPUT_FILE "${log_file}" ERROR_FILE "${log_file}")
+      ${ARGN})
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Configure of ${name} failed, see ${log_file}")
   endif()
-  execute_process(COMMAND ${_lt_no_launcher} "${CMAKE_COMMAND}" --build "${build_dir}" --parallel
-    RESULT_VARIABLE _r OUTPUT_FILE "${log_file}" APPEND ERROR_FILE "${log_file}")
+  lt_android_run("${log_file}" _out _r
+    ${_lt_no_launcher} "${CMAKE_COMMAND}" --build "${build_dir}" --parallel)
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Build of ${name} failed, see ${log_file}")
   endif()
@@ -107,8 +119,8 @@ if(NOT EXISTS "${_sdl2_stamp}")
     "-DCMAKE_INSTALL_PREFIX=${_sdl2_prefix}"
     "-DSDL_SHARED=ON" "-DSDL_STATIC=OFF" "-DSDL_TEST=OFF"
     "-DSDL_HIDAPI=OFF" "-DSDL_LIBUDEV=OFF" "-DSDL_WAYLAND=OFF" "-DSDL_KMSDRM=OFF")
-  execute_process(COMMAND "${CMAKE_COMMAND}" --install "${_abi_dir}/sdl2-build" --prefix "${_sdl2_prefix}"
-    RESULT_VARIABLE _r OUTPUT_FILE "${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log" APPEND ERROR_FILE "${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log")
+  lt_android_run("${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log" _out _r
+    "${CMAKE_COMMAND}" --install "${_abi_dir}/sdl2-build" --prefix "${_sdl2_prefix}")
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Install of SDL2 failed, see ${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log")
   endif()
@@ -140,8 +152,8 @@ if(NOT EXISTS "${_openal_stamp}")
     "-DCMAKE_INSTALL_PREFIX=${_openal_prefix}"
     "-DLIBTYPE=STATIC" "-DALSOFT_EXAMPLES=OFF" "-DALSOFT_UTILS=OFF" "-DALSOFT_TESTS=OFF"
     "-DALSOFT_BACKEND_OPENSL=ON" "-DALSOFT_BACKEND_WAVE=ON" "-DALSOFT_NO_CONFIG_UTIL=ON")
-  execute_process(COMMAND "${CMAKE_COMMAND}" --install "${_abi_dir}/openal-build" --prefix "${_openal_prefix}"
-    RESULT_VARIABLE _r OUTPUT_FILE "${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log" APPEND ERROR_FILE "${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log")
+  lt_android_run("${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log" _out _r
+    "${CMAKE_COMMAND}" --install "${_abi_dir}/openal-build" --prefix "${_openal_prefix}")
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Install of OpenAL Soft failed, see ${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log")
   endif()
@@ -191,15 +203,15 @@ if(NOT EXISTS "${_mpg123_stamp}")
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Configure of mpg123 failed, see ${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
   endif()
-  execute_process(COMMAND "${CMAKE_MAKE_PROGRAM}" -j
-    WORKING_DIRECTORY "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}"
-    RESULT_VARIABLE _r OUTPUT_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log" APPEND ERROR_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
+  # make runs in the source folder of mpg123; the helper appends to the log instead of truncating it.
+  set(_mpg123_dir "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}")
+  lt_android_run("${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log" _out _r
+    "${CMAKE_COMMAND}" -E chdir "${_mpg123_dir}" "${CMAKE_MAKE_PROGRAM}" -j)
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Build of mpg123 failed, see ${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
   endif()
-  execute_process(COMMAND "${CMAKE_MAKE_PROGRAM}" install
-    WORKING_DIRECTORY "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}"
-    RESULT_VARIABLE _r OUTPUT_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log" APPEND ERROR_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
+  lt_android_run("${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log" _out _r
+    "${CMAKE_COMMAND}" -E chdir "${_mpg123_dir}" "${CMAKE_MAKE_PROGRAM}" install)
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Install of mpg123 failed, see ${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
   endif()
