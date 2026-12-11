@@ -1,9 +1,10 @@
 project(DLL_Server)
 
-# DE_SERVER_COMPILE is what the sources test: LT_NO_RENDERER tells the shared linux sys layer that
-# this library has no renderer, so a check of g_Render in it would be a symbol the linker cannot find.
+# DE_SERVER_COMPILE is what the sources test. The linux sys layer is shared with the client, and two
+# of its parts belong to the client alone: LT_NO_RENDERER drops the check of g_Render, and LT_NO_CLIENT
+# drops the loader of the client shell, which needs the client manager that this library does not link.
 add_definitions(-DDE_SERVER_COMPILE -DDIRECTENGINE_COMPILE -DSTDLITH_ALLOC_OVERRIDE -DLT15_COMPAT -DNO_PRAGMA_LIBS
-	-DLT_NO_RENDERER)
+	-DLT_NO_RENDERER -DLT_NO_CLIENT)
 
 if (ENABLE_DXVK)
 	include_directories(${DXVK_INCLUDE_DIRS})

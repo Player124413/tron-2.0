@@ -415,6 +415,17 @@ LTRESULT GetOrCopyClientFile(const char *pFilename, char *pOutName, int outNameL
     return _GetOrCopyClientFile(pTempPath, pFilename, pOutName, outNameLen);
 }
 
+#ifdef LT_NO_CLIENT
+// The shared library of the server compiles the functions of this file that read g_ClientGlob, and
+// the global itself lives in client.cpp, which the server does not link. The server has no window
+// and no input, so its instance stays zero: every reader here takes the "no client" branch of it.
+ClientGlob g_ClientGlob;
+#endif
+
+#ifndef LT_NO_CLIENT
+// The client manager loads the client shell and the client resources of a running game. The
+// shared library of the server compiles this file with LT_NO_CLIENT and links no client manager
+// at all: the function stays declared for the interface, and only the client calls it.
 LTRESULT dsi_InitClientShellDE()
 {
 	g_pClientMgr->m_hShellModule = nullptr;
@@ -481,6 +492,7 @@ LTRESULT dsi_InitClientShellDE()
 
 	return LT_OK;
 }
+#endif // LT_NO_CLIENT
 
 void dsi_OnMemoryFailure()
 {
