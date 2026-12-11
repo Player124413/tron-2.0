@@ -37,8 +37,10 @@ else(ANDROID)
 	target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Werror)
 endif(ANDROID)
 if(ANDROID)
-	# The NDK sysroot has the EGL and GL ES 3 headers and the libraries of the device.
-	target_link_libraries(${PROJECT_NAME} PUBLIC EGL GLESv2)
+	# The NDK sysroot has the EGL and GL ES 3 headers and the libraries of the device. ES 3.x needs
+	# libGLESv3: the stub of libGLESv2 stops at ES 2.0 on the link line, so glGetStringi and
+	# glSamplerParameteri, and everything else that arrived with ES 3.0, stay undefined with it.
+	target_link_libraries(${PROJECT_NAME} PUBLIC EGL GLESv3)
 else()
 	target_link_libraries(${PROJECT_NAME} PUBLIC ${ANGLE_GLESV2_LIBRARY})
 endif()

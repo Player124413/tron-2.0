@@ -27,9 +27,9 @@
 
 #include <SDL.h>
 
-#include "iclientshell.h" // g_pLTClient
 #include "iltclient.h"
 #include "iltcursor.h"
+#include "iltmodule.h" // define_holder
 
 #if defined(__ANDROID__)
 #include <android/log.h>
@@ -87,9 +87,16 @@ int g_Width = 0, g_Height = 0;
 // that this file can see: the engine is libmain.so and the game is a module that it loads. So a cursor
 // mode other than CM_None means "a menu is up": the whole screen is the mouse there, and a press is a
 // click. With CM_None the mouse is the view, as on a desktop.
+// The engine hands its interfaces to the modules that ask for them: the holder below receives the
+// ILTClient of the client manager once the engine registers it, which is the documented way to reach
+// it from a file of libmain.so. g_pLTClient of iclientshell.h is a global of the original launcher and
+// nothing in this tree sets it.
+static ILTClient *s_pLTClient;
+define_holder(ILTClient, s_pLTClient);
+
 bool MenuHasCursor()
 {
-    ILTCursor *pCursor = g_pLTClient ? g_pLTClient->Cursor() : nullptr;
+    ILTCursor *pCursor = s_pLTClient ? s_pLTClient->Cursor() : nullptr;
     if (!pCursor)
         return true; // before the engine is up: the first screen is a menu
     CursorMode eMode = CM_None;
