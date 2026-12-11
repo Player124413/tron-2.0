@@ -150,6 +150,9 @@ set(_mpg123_prefix "${_abi_dir}/mpg123")
 set(_mpg123_stamp "${_mpg123_prefix}/.stamp")
 if(NOT EXISTS "${_mpg123_stamp}")
   set(_mpg123_tgz "${ANDROID_DEPS_DIR}/mpg123-${_mpg123_version}.tar.bz2")
+  # TODO: the SHA-256 below was not checked against the downloaded file (the host was out of reach of
+  # the machine that wrote this file). The first build verifies it: EXPECTED_HASH fails the download if
+  # it is wrong, and the log names the file. Update the number from the file then, or from a mirror.
   lt_android_fetch("https://www.mpg123.de/download/mpg123-${_mpg123_version}.tar.bz2"
     "${_mpg123_tgz}" 31d0e35a4ca567ec9b5ebda6c3062bb4435d6d3eacd6ef0d95cadd7854dc03ee)
   file(ARCHIVE_EXTRACT INPUT "${_mpg123_tgz}" DESTINATION "${ANDROID_DEPS_DIR}/mpg123-src"
