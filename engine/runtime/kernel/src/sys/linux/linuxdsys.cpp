@@ -5,7 +5,9 @@
 #ifdef __EMSCRIPTEN__
 #include <dlfcn.h>
 #include <emscripten.h>
-#else
+#elif !defined(__ANDROID__)
+// bionic has no execinfo.h: the backtrace of a crash on the phone comes from the crash dump of the
+// system (logcat), not from the process itself. Emscripten prints its own stack.
 #include <execinfo.h>
 #endif
 #include <cstdio>
@@ -127,6 +129,8 @@ LTRESULT dsi_SetupMessage(char *pMsg, int maxMsgLen, LTRESULT dResult, va_list m
     {
 #ifdef __EMSCRIPTEN__
         emscripten_log(EM_LOG_ERROR | EM_LOG_C_STACK, "LTERROR code=0x%x", (unsigned)dResult);
+#elif defined(__ANDROID__)
+        fprintf(stderr, "LTERROR code=0x%x\n", (unsigned)dResult);
 #else
         void *frames[48];
         fprintf(stderr, "LTERROR code=0x%x\n", (unsigned)dResult);

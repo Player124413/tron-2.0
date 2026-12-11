@@ -21,11 +21,17 @@
 #include "consolecommands.h"
 #endif
 #ifndef __EMSCRIPTEN__
+#ifdef __ANDROID__
+// bionic has ucontext_t, and its arm64 flavour keeps the pc where the crash printer reads it, but
+// there is no execinfo.h: the symbols of a crash on the phone come from the unwinder of logcat.
+#include <ucontext.h>
+#else
 #include <execinfo.h>
 #ifdef __APPLE__
 #include <sys/ucontext.h>
 #else
 #include <ucontext.h>
+#endif
 #endif
 #endif
 
@@ -391,8 +397,10 @@ static void PrintCrash(int sig, siginfo_t *info, void *context)
     fprintf(stderr, "LTCRASH signal=%d addr=%p pc=%s+%#lx\n", sig, info->si_addr,
             where.dli_fname ? where.dli_fname : "?",
             static_cast<unsigned long>(static_cast<char *>(pc) - static_cast<char *>(where.dli_fbase)));
+#ifndef __ANDROID__
     void *frames[64];
     backtrace_symbols_fd(frames, backtrace(frames, 64), 2);
+#endif
 
     // After a real fault, return with the default action set. The instruction faults again,
     // and the core then holds the faulting stack. A sent signal does not repeat, so raise it.
