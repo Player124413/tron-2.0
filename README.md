@@ -1,11 +1,11 @@
-# Tron 2.0 on Linux, macOS and the browser
+# Tron 2.0 on Linux, macOS, Android and the browser
 
 [![CI](https://github.com/Mheaus/tron-2.0/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mheaus/tron-2.0/actions/workflows/ci.yml)
 
 ![The Tron 2.0 logo over the City Hub of the Internet mission (m06-01), on macOS](docs/media/hero.jpg)
 
 **To play, read [Getting started](docs/getting-started.md).** You need your own copy of Tron 2.0 for
-Windows. Download a release for macOS, Linux (an AppImage for most distributions) or the browser, or build from source.
+Windows. Download a release for macOS, Linux (an AppImage for most distributions) or the browser, or build from source. The Android app builds from source.
 
 A source port of Tron 2.0 (Monolith Productions, 2003). The LithTech engine and the Tron game code
 build with CMake and run with the retail game data on:
@@ -14,6 +14,8 @@ build with CMake and run with the retail game data on:
   a Docker image, so any Linux host or a Mac can use it.
 - **macOS** on Apple Silicon, as native arm64 code. Direct3D 9 draws through an in-tree subset on
   OpenGL ES 3, which ANGLE runs on Metal.
+- **Android** on arm64, as a native app of the phone. The same Direct3D 9 subset draws on the
+  GL ES 3 context of the window, and an overlay of touch zones plays the game without a keyboard.
 - **The browser** (Chrome, Firefox, Safari), as WebAssembly with WebGL 2. The page reads the
   player's own retail files from local storage.
 
@@ -54,6 +56,7 @@ Read [docs/building.md](docs/building.md) first. Short version:
 |---|---|---|
 | Linux (Docker) | `docker build` of `docker/linux`, then CMake and Ninja in the container | `platform/linux/tron-play.sh start`, then <http://localhost:6080/vnc.html> |
 | macOS | `cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release && ninja -C build-macos` | `platform/macos/tron-rundir.sh`, then `./Lithtech` in the run dir, or `platform/macos/tron-app.sh` for a `Tron.app` |
+| Android | `platform/android/build.sh` | `platform/android/build.sh --install`, then the app |
 | Browser | `platform/web/build.sh` | `platform/web/run/serve-host.sh`, or the headless harness `platform/web/run/boot-browser.sh` |
 
 ## Documentation
@@ -64,6 +67,7 @@ Read [docs/building.md](docs/building.md) first. Short version:
 | Build on each platform | [docs/building.md](docs/building.md) |
 | Linux in Docker: run, play, debug traces | [docs/linux.md](docs/linux.md) |
 | macOS: run dir, app bundle, window, debug traces, the Direct3D 9 subset | [docs/macos.md](docs/macos.md) |
+| Android: build, package, install, touch controls, limits | [docs/android.md](docs/android.md) |
 | Browser: build options, page, harness, limits | [docs/browser.md](docs/browser.md), [docs/browser-manual-tests.md](docs/browser-manual-tests.md) |
 | Test bot and light cycle autopilot | [docs/test-bot.md](docs/test-bot.md) |
 | Save versions | [docs/save-versions.md](docs/save-versions.md) |
@@ -78,7 +82,8 @@ Read [docs/building.md](docs/building.md) first. Short version:
 | `game/server/`, `game/server/base/` | The server module (`libObject`): the Tron code, and in `base/` the base classes that it builds on |
 | `game/clientfx/` | The ClientFX module (`libClientFx`) |
 | `game/res/` | The string tables of the client and server resource modules (`libCRes`, `libSRes`) |
-| `platform/gles/` | The Direct3D 9 subset on OpenGL ES 3 (macOS and WebGL 2) |
+| `platform/gles/` | The Direct3D 9 subset on OpenGL ES 3 (macOS, Android and WebGL 2) |
+| `platform/android/` | The Android app: the gradle project, the touch overlay and the dependency build |
 | `platform/linux/` | The Linux run scripts (in the Docker image) and the crash tracer |
 | `platform/macos/` | The macOS run dir and application bundle |
 | `platform/web/` | The browser port: engine glue, CMake toolchain, page and test harness |

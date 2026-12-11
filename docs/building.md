@@ -1,6 +1,6 @@
 # Building the Tron 2.0 port
 
-One CMake project builds the LithTech engine and the Tron 2.0 game code for three platforms.
+One CMake project builds the LithTech engine and the Tron 2.0 game code for four platforms.
 Tron is the only game target. Its code is in `game/`; the engine is in `engine/` and the platform code in `platform/`.
 
 | Platform | Renderer | Where it builds | Details |
@@ -8,6 +8,7 @@ Tron is the only game target. Its code is in `game/`; the engine is in `engine/`
 | Linux amd64 and arm64 | Direct3D 9 on dxvk-native (Vulkan) | the `lithtech-tron-build` Docker image | [linux.md](linux.md) |
 | macOS (Apple Silicon) | Direct3D 9 on the in-tree GL ES 3 shim, over ANGLE (Metal) | the host, with Ninja | [macos.md](macos.md) |
 | Browser (WebAssembly) | the same GL ES 3 shim, on WebGL 2 | the pinned `emscripten/emsdk` Docker image | [browser.md](browser.md) |
+| Android (arm64-v8a) | the same GL ES 3 shim, on the GL ES context of the SDL window | the Android SDK and NDK, through gradle | [android.md](android.md) |
 
 All builds need the git submodules (`json`, `cppcodec`) and Node.js: the build generates the string
 table of `CRes` (`engine/libs/DynRes/rc-parser.mjs`) and the Direct3D 9 base classes of the shim
