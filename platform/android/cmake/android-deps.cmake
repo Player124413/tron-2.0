@@ -136,13 +136,18 @@ set(SDL2_LIBRARIES "${_sdl2_prefix}/lib/libSDL2.so")
 set(SDL2_DIR "${CMAKE_SOURCE_DIR}/platform/android/cmake/sdl2" CACHE PATH "The SDL2 of the Android build" FORCE)
 
 # OpenAL Soft, static, through CMake's FindOpenAL variables (OPENAL_INCLUDEDIR, OPENAL_LINK_LIBRARIES).
-set(_openal_version "1.25.2")
+# 1.24.1 and not 1.25.x: 1.25 links the fmt object library of the static build through
+# $<BUILD_LOCAL_INTERFACE:alsoft::fmt>, a generator expression of CMake 3.26, and gradle gives this tree
+# CMake 3.22.1. On 3.22 the configure of that version dies with "did not evaluate to a known generator
+# expression" before it builds anything (kcat/openal-soft#1088). 1.24.1 wants 3.13 and C++17 and builds
+# clean with the same flags; moving it up again means moving the CMake of the Android SDK up as well.
+set(_openal_version "1.24.1")
 set(_openal_prefix "${_abi_dir}/openal")
 set(_openal_stamp "${_openal_prefix}/.stamp")
 if(NOT EXISTS "${_openal_stamp}")
   set(_openal_tgz "${ANDROID_DEPS_DIR}/openal-soft-${_openal_version}.tar.gz")
   lt_android_fetch("https://github.com/kcat/openal-soft/archive/refs/tags/${_openal_version}.tar.gz"
-    "${_openal_tgz}" fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894)
+    "${_openal_tgz}" e1b6ec960e00bfed3d480330274b0f102dc10e4ae0dbb70fd9db80d6978165b1)
   file(ARCHIVE_EXTRACT INPUT "${_openal_tgz}" DESTINATION "${ANDROID_DEPS_DIR}/openal-src"
     PATTERNS "openal-soft-${_openal_version}/*")
   # The engine opens the device itself and decodes with mpg123; examples, utilities and the tests of
@@ -151,7 +156,9 @@ if(NOT EXISTS "${_openal_stamp}")
     "${_abi_dir}/openal-build" "${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log"
     "-DCMAKE_INSTALL_PREFIX=${_openal_prefix}"
     "-DLIBTYPE=STATIC" "-DALSOFT_EXAMPLES=OFF" "-DALSOFT_UTILS=OFF" "-DALSOFT_TESTS=OFF"
-    "-DALSOFT_BACKEND_OPENSL=ON" "-DALSOFT_BACKEND_WAVE=ON" "-DALSOFT_NO_CONFIG_UTIL=ON")
+    "-DALSOFT_BACKEND_OPENSL=ON" "-DALSOFT_BACKEND_WAVE=ON" "-DALSOFT_NO_CONFIG_UTIL=ON"
+    "-DALSOFT_INSTALL_HRTF_DATA=OFF" "-DALSOFT_INSTALL_AMBDEC_PRESETS=OFF"
+    "-DALSOFT_UPDATE_BUILD_VERSION=OFF")
   lt_android_run("${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log" _out _r
     "${CMAKE_COMMAND}" --install "${_abi_dir}/openal-build" --prefix "${_openal_prefix}")
   if(NOT _r EQUAL 0)
