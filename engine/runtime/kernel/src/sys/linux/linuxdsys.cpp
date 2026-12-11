@@ -258,6 +258,11 @@ void dsi_Sleep(uint32 ms)
 void dsi_ServerSleep(uint32 ms)
 { dsi_Sleep(ms); }
 
+#ifndef LT_NO_CLIENT
+// The modes and the mode switch belong to the renderer of the client: they talk to the render
+// library (rdll_*) and to render.cpp (g_RMode, r_InitRender, r_TermRender), and the only caller
+// of them is clientde_impl.cpp. The shared library of the server compiles this file without
+// them.
 extern int32 g_ScreenWidth, g_ScreenHeight;	// Console variables.
 
 static void dsi_GetDLLModes(const char *pDLLName, RMode **pMyList)
@@ -381,6 +386,8 @@ LTRESULT dsi_SetRenderMode(RMode *pMode, const char *pName)
     g_ClientGlob.m_bRendererShutdown = false;
     return LT_OK;
 }
+
+#endif // LT_NO_CLIENT
 
 LTRESULT dsi_ShutdownRender(uint32 flags)
 {
