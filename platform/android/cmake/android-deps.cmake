@@ -232,15 +232,21 @@ if(NOT EXISTS "${_mpg123_stamp}")
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Configure of mpg123 failed, see ${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
   endif()
-  # make runs in the source folder of mpg123; the helper appends to the log instead of truncating it.
+  # mpg123 is an autotools project, so its Makefile wants make. CMAKE_MAKE_PROGRAM is the generator of
+  # this configure, and gradle uses ninja, which has no -j without a number and no install target in a
+  # Makefile. The make of the runner builds the generated Makefile; the install target follows it.
+  find_program(MPG123_MAKE_PROGRAM NAMES gmake make)
+  if(NOT MPG123_MAKE_PROGRAM)
+    message(FATAL_ERROR "mpg123 needs make to build its Makefile, and none is in the PATH")
+  endif()
   set(_mpg123_dir "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}")
   lt_android_run("${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log" _out _r
-    "${CMAKE_COMMAND}" -E chdir "${_mpg123_dir}" "${CMAKE_MAKE_PROGRAM}" -j)
+    "${CMAKE_COMMAND}" -E chdir "${_mpg123_dir}" "${MPG123_MAKE_PROGRAM}" -j4)
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Build of mpg123 failed, see ${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
   endif()
   lt_android_run("${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log" _out _r
-    "${CMAKE_COMMAND}" -E chdir "${_mpg123_dir}" "${CMAKE_MAKE_PROGRAM}" install)
+    "${CMAKE_COMMAND}" -E chdir "${_mpg123_dir}" "${MPG123_MAKE_PROGRAM}" install)
   if(NOT _r EQUAL 0)
     message(FATAL_ERROR "Install of mpg123 failed, see ${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
   endif()
