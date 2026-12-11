@@ -88,6 +88,17 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=" "-ffile-prefix-map=${CMAKE_BINARY_DIR}/=")
 endif()
 
+if(ANDROID)
+    # The game modules are shared objects that leave the symbols of the engine undefined: libmain.so,
+    # which Android loads them from with dlopen, has them. bionic and the NDK's linker reject an
+    # undefined symbol at link time by default, so the modules are linked with the promise that the
+    # loader resolves them, as the desktop builds do with their executables.
+    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--allow-shlib-undefined")
+    set(CMAKE_MODULE_LINKER_FLAGS "${CMAKE_MODULE_LINKER_FLAGS} -Wl,--allow-shlib-undefined")
+    # The engine loads the game modules by the bare names that Android accepts (libCShell.so).
+    set(CMAKE_SHARED_LIBRARY_SUFFIX ".so")
+endif()
+
 if(APPLE)
     # The macOS SDK marks sprintf and vsprintf deprecated. The code uses them in many places.
     add_compile_options(-Wno-deprecated-declarations)
