@@ -61,4 +61,4 @@ jobs:
           cd "dist/$VERSION"
           gh release create "$VERSION" --draft --target "$GITHUB_SHA" \
             --title "Tron 2.0 port $VERSION" --notes-file RELEASE_NOTES.md \
-            ./*.zip ./*.tar.gz ./*.AppImage SHA256SUMS
+            ./*.zip ./*.tar.gz ./*.AppImage ./*.apk SHA256SUMS
