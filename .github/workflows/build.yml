@@ -168,3 +168,54 @@ jobs:
           name: part-web
           path: dist/
           retention-days: 7
+
+  android:
+    name: Android arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install the SDK and the NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-34 build-tools;34.0.0 ndk;26.3.11579264 cmake;3.22.1"
+      - name: Install Ninja and Node.js
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build
+          command -v node >/dev/null || { curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y -qq nodejs; }
+      - name: Cache the Android dependencies
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: platform/android/app/.deps
+          key: android-deps-${{ hashFiles('platform/android/cmake/android-deps.cmake') }}
+      - name: Restore the compiler cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ccache
+          key: ccache-android-arm64-${{ github.sha }}
+          restore-keys: ccache-android-arm64-
+      - run: ccache -z || true
+      - name: Build and package, then the retail and path checks
+        env:
+          VERSION: ${{ inputs.version }}
+          RELEASE_STEP: parts
+          RELEASE_TARGETS: android-arm64
+          TRON_NO_RETAIL: "1"
+        run: tools/release/make-release.sh "$VERSION"
+      - name: Compiler cache statistics
+        run: ccache -s || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-android-arm64
+          path: dist/
+          retention-days: 7

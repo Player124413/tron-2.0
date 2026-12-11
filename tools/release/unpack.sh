@@ -1,6 +1,6 @@
 # Unpacks a release file into a folder. check-retail.sh and check-paths.sh source this file.
 #   unpack <file> <folder>
-# .zip, .tar.gz and .AppImage files are unpacked. Any other file is copied into the folder.
+# .zip, .apk, .tar.gz and .AppImage files are unpacked. Any other file is copied into the folder.
 # An AppImage is an ELF runtime followed by a SquashFS image. If the host has no unsquashfs,
 # it runs in Docker, in the image $UNSQUASHFS_IMAGE (default: the AppImage build image).
 
@@ -17,7 +17,7 @@ unpack() {
   local file=$1 dir=$2 offset abs user
   mkdir -p "$dir"
   case "$file" in
-    *.zip)
+    *.zip|*.apk)
       if command -v ditto >/dev/null; then ditto -x -k "$file" "$dir"; else unzip -q "$file" -d "$dir"; fi
       ;;
     *.tar.gz) tar -xzf "$file" -C "$dir" ;;

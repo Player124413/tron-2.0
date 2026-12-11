@@ -7,6 +7,7 @@
 #   tron2-<version>-linux-x86_64.AppImage  one file for Linux with glibc 2.35 or later (Docker image $APPIMAGE_IMAGE_X86_64)
 #   tron2-<version>-linux-arm64.AppImage   the same for arm64 (Docker image $APPIMAGE_IMAGE_ARM64)
 #   tron2-<version>-web.zip                the browser build and a small local server
+#   tron2-<version>-android-arm64.apk      the Android app (SDK and NDK, through gradle)
 #   SHA256SUMS, RELEASE_NOTES.md
 # Each target first brings its build up to date (ninja, in Docker for Linux and the browser).
 # No archive holds retail data: the player brings their own Tron 2.0 files.
@@ -50,7 +51,7 @@ macos_build=${MACOS_BUILD:-build-macos-release}
 macos_min=${MACOS_MIN:-15.0}
 web_volume=${WEB_BUILD_VOLUME:-web-engine-build}
 retail_sha256=${RETAIL_SHA256:-$here/retail-sha256.txt}
-targets=${RELEASE_TARGETS:-macos-arm64 linux-x86_64 linux-arm64 appimage-x86_64 appimage-arm64 web}
+targets=${RELEASE_TARGETS:-macos-arm64 linux-x86_64 linux-arm64 appimage-x86_64 appimage-arm64 web android-arm64}
 emsdk_image=emscripten/emsdk:7.0.1-arm64
 dist="$root/dist/$version"
 meta="$dist/meta"
@@ -388,6 +389,22 @@ make_appimage() {
   mv "$dir/$file" "$dist/$file"
 }
 
+build_android() {
+  say "build Android arm64"
+  # The retail data comes from TRON_GAME_DIR: a release job sets it, or the package is a build test.
+  TRON_ANDROID_ABI=arm64-v8a TRON_ANDROID_VERSION=$version platform/android/build.sh
+}
+
+# The APK of the debug variant is the release artifact: the release APKs need a signing key, and the
+# package holds no retail data either way, which the check of the archives confirms.
+make_android() {
+  local apk
+  apk=$(find platform/android/app/build/outputs/apk -name "*.apk" -print -quit)
+  [ -n "$apk" ] || die "no APK under platform/android/app/build/outputs/apk"
+  say "android: $apk"
+  cp "$apk" "$dist/tron2-$version-android-arm64.apk"
+}
+
 make_web() {
   local top="$work/web/tron2-$version-web"
   say "web: assemble $top"
@@ -419,7 +436,7 @@ make_web() {
 check_files() {
   local archives=() files=() f build strings
   for f in "$@"; do
-    case "$f" in *.zip|*.tar.gz|*.AppImage) archives+=("$f") ;; esac
+    case "$f" in *.zip|*.apk|*.tar.gz|*.AppImage) archives+=("$f") ;; esac
     files+=("$f")
   done
   if [ ${#archives[@]} -gt 0 ]; then
@@ -468,6 +485,11 @@ if [ "$step" != finish ]; then
     make_web
     produced+=("$dist/tron2-$version-web.zip")
   fi
+  if wants android-arm64; then
+    [ "${RELEASE_NO_BUILD:-}" = 1 ] || build_android
+    make_android
+    produced+=("$dist/tron2-$version-android-arm64.apk")
+  fi
   [ ${#produced[@]} -gt 0 ] || die "no known target in RELEASE_TARGETS: $targets"
   echo "$commit" > "$meta/commit-$(echo "$targets" | tr ' ' '\n' | grep . | head -1)"
   if [ "$step" = parts ]; then
@@ -481,7 +503,7 @@ fi
 
 # finish: the release notes and SHA256SUMS of every archive in $dist.
 shopt -s nullglob
-archives=("$dist"/*.zip "$dist"/*.tar.gz "$dist"/*.AppImage)
+archives=("$dist"/*.zip "$dist"/*.tar.gz "$dist"/*.AppImage "$dist"/*.apk)
 shopt -u nullglob
 [ ${#archives[@]} -gt 0 ] || die "no archive in $dist"
 for f in "$meta"/commit-*; do
@@ -512,7 +534,7 @@ notes=${notes//@FFMPEG_LINUX@/$(info linux-arm64 ffmpeg-configure)}
 notes=${notes//@FFMPEG_WEB@/$(value web-ffmpeg)}
 printf '%s\n' "$notes" > "$dist/RELEASE_NOTES.md"
 
-(cd "$dist" && shopt -s nullglob && sha256 -- *.zip *.tar.gz *.AppImage *.mp4 > SHA256SUMS)
+(cd "$dist" && shopt -s nullglob && sha256 -- *.zip *.tar.gz *.AppImage *.apk *.mp4 > SHA256SUMS)
 
 checked=("${archives[@]}" "$dist/RELEASE_NOTES.md" "$dist/SHA256SUMS")
 [ ! -f "$dist/tron2-$version-gameplay.mp4" ] || checked+=("$dist/tron2-$version-gameplay.mp4")

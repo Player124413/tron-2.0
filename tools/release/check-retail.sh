@@ -2,7 +2,7 @@
 # Checks that no release archive holds retail Tron 2.0 data.
 #   check-retail.sh <retail SHA-256 list | retail Tron 2.0 folder> <archive>...
 # The list is tools/release/retail-sha256.txt (retail-sha256.sh writes it), so the check needs no retail data.
-# It unpacks each archive (.zip, .tar.gz, .AppImage) and lists every file. It fails if a file has:
+# It unpacks each archive (.zip, .apk, .tar.gz, .AppImage) and lists every file. It fails if a file has:
 #   - the SHA-256 of a retail file (empty files excepted), or
 #   - a retail data extension: .rez .dtx .ltb .dat .wav .bik .exe .dll (any case).
 set -euo pipefail
@@ -28,7 +28,7 @@ bad=0
 for archive in "$@"; do
   dir="$work/$(basename "$archive")"
   case "$archive" in
-    *.zip|*.tar.gz|*.AppImage) unpack "$archive" "$dir" ;;
+    *.zip|*.apk|*.tar.gz|*.AppImage) unpack "$archive" "$dir" ;;
     *) echo "check-retail: unknown archive type: $archive" >&2; exit 1 ;;
   esac
   files=0
