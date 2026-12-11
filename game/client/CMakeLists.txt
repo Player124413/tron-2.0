@@ -3,9 +3,10 @@ cmake_minimum_required(VERSION 3.16)
 
 find_package(SDL2 REQUIRED)
 
-if(LINUX)
+# Android has no pkg-config: the NDK toolchain file gives the include and link flags.
+if(LINUX AND NOT ANDROID)
 include(FindPkgConfig)
-endif(LINUX)
+endif(LINUX AND NOT ANDROID)
 
 add_library(${PROJECT_NAME} SHARED
     ../shared/TronVersionMgr.cpp
@@ -366,7 +367,13 @@ if(MSVC)
     add_definitions(-D_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS)	# VC14 deprecated stdext::hash_*
 endif(MSVC)
 if(LINUX)
-    set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-Werror -Wno-write-strings -fPIC")
+    # Android builds with clang, and the game sources trip warnings that the NDK's -Wall raises:
+    # -Werror would stop the build on code that the Windows and the Linux builds accept.
+    if(ANDROID)
+        set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-fPIC")
+    else(ANDROID)
+        set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-Werror -Wno-write-strings -fPIC")
+    endif(ANDROID)
     include_directories(${CMAKE_SOURCE_DIR}/engine/libs/DynRes
                         ${CMAKE_SOURCE_DIR}/json/single_include)
 endif(LINUX)

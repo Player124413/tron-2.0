@@ -6,6 +6,8 @@ if(EMSCRIPTEN)
 	find_file(D3D9_HEADER d3d9.h PATHS ${DXVK_INCLUDE_DIRS} NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 	set(PLATFORM_SRC d3d9_gles_platform_web.cpp)
 else()
+	# macOS runs the shim on ANGLE, Android on the EGL and GL ES 3 libraries of the NDK. Both get the
+	# context through SDL, so the platform file is the same.
 	find_package(SDL2 REQUIRED)
 	set(PLATFORM_SRC d3d9_gles_platform_sdl.cpp)
 endif()
@@ -27,11 +29,23 @@ add_library(${PROJECT_NAME} STATIC
 	${PLATFORM_SRC})
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${GEN_DIR} ${DXVK_INCLUDE_DIRS} ${GLES3_INCLUDE_DIR} ${SDL2_INCLUDE_DIRS})
-target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Werror)
-target_link_libraries(${PROJECT_NAME} PUBLIC ${ANGLE_GLESV2_LIBRARY})
+# On Android the NDK's clang warns about code the desktop builds accept, and -Werror would stop the
+# build over warnings that are not ours to fix while the port is young.
+if(ANDROID)
+	target_compile_options(${PROJECT_NAME} PRIVATE -Wall)
+else(ANDROID)
+	target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Werror)
+endif(ANDROID)
+if(ANDROID)
+	# The NDK sysroot has the EGL and GL ES 3 headers and the libraries of the device.
+	target_link_libraries(${PROJECT_NAME} PUBLIC EGL GLESv2)
+else()
+	target_link_libraries(${PROJECT_NAME} PUBLIC ${ANGLE_GLESV2_LIBRARY})
+endif()
 
-if(NOT EMSCRIPTEN)
+if(NOT EMSCRIPTEN AND NOT ANDROID)
 	# Pixel test of the subset: d3dgl_pixel_test draws known textures and checks the back buffer.
+	# It is a desktop program (a window and a GL ES 3 context): the Android build has no such runner.
 	add_executable(d3dgl_pixel_test test/d3dgl_pixel_test.cpp)
 	target_include_directories(d3dgl_pixel_test PRIVATE ${DXVK_INCLUDE_DIRS} ${GLES3_INCLUDE_DIR} ${SDL2_INCLUDE_DIRS})
 	target_compile_options(d3dgl_pixel_test PRIVATE -Wall -Werror)

@@ -1,0 +1,4 @@
+// The Android build of Tron 2.0: the one module, the app.
+rootProject.name = "Tron2"
+include ':app'
+project(':app').projectDir = new File(rootDir, 'app')

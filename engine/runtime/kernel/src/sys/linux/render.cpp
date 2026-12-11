@@ -65,6 +65,18 @@ LTRESULT r_InitRender(RMode *pMode, const char *window_name)
 {
     r_TermRender(0, false);
     SDL_Window *window = g_ClientGlob.m_window;
+#ifdef __ANDROID__
+    // An Android app has one window, the one that the activity made, and SDL refuses a second one.
+    // A render mode change keeps it: the GL ES shim draws the back buffer scaled into it, so the
+    // picture of a new mode fills the same screen.
+    if (window == nullptr)
+    {
+        window = SDL_CreateWindow(window_name, SDL_WINDOWPOS_UNDEFINED,
+            SDL_WINDOWPOS_UNDEFINED, pMode->m_Width, pMode->m_Height,
+            SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN_DESKTOP);
+        g_ClientGlob.m_window = window;
+    }
+#else
 	SDL_DestroyWindow(window);
 	window = SDL_CreateWindow(window_name, SDL_WINDOWPOS_UNDEFINED,
 		SDL_WINDOWPOS_UNDEFINED, pMode->m_Width, pMode->m_Height, SDL_WINDOW_OPENGL);
@@ -73,6 +85,7 @@ LTRESULT r_InitRender(RMode *pMode, const char *window_name)
 	// A game started from a terminal opens behind the terminal. LT_NO_RAISE=1 keeps it behind, for test runs.
 	if (window && !getenv("LT_NO_RAISE"))
 		SDL_RaiseWindow(window);
+#endif
 #endif
 
 	// not really needed... as we will dynamically link OpenGL and Vulkan

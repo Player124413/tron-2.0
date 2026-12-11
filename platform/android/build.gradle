@@ -1,0 +1,22 @@
+// Top-level build file of the Android package. The Android Gradle plugin version is the one of the
+// SDL 2.32 documentation (8.1.1); a newer one works too.
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.1.1'
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

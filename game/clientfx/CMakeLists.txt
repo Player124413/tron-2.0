@@ -4,9 +4,10 @@ cmake_minimum_required(VERSION 3.16)
 
 find_package(SDL2 REQUIRED)
 
-if(LINUX)
+# Android has no pkg-config: the NDK toolchain file gives the include and link flags.
+if(LINUX AND NOT ANDROID)
 include(FindPkgConfig)
-endif(LINUX)
+endif(LINUX AND NOT ANDROID)
 
 link_libraries(LIB_Random)
 
@@ -37,9 +38,15 @@ add_library(${PROJECT_NAME} SHARED
 	spritesystemfx.cpp
 	stdafx.cpp)
 
-set_target_properties(${PROJECT_NAME}
-	PROPERTIES OUTPUT_NAME ClientFx
-	SUFFIX .fxd)
+if(ANDROID)
+	set_target_properties(${PROJECT_NAME}
+		PROPERTIES OUTPUT_NAME ClientFx
+		SUFFIX .so)
+else(ANDROID)
+	set_target_properties(${PROJECT_NAME}
+		PROPERTIES OUTPUT_NAME ClientFx
+		SUFFIX .fxd)
+endif(ANDROID)
 
 add_definitions(-DNOPS2 -DMEMTRACK_CLIENTFX)
 

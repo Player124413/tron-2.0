@@ -564,9 +564,11 @@ extern "C" IDirect3D9 *WINAPI Direct3DCreate9(UINT)
 }
 
 #ifndef __EMSCRIPTEN__
-// Call before the first window: it selects ANGLE and the GL ES 3 context in SDL.
+// Call before the first window: it selects the GL ES 3 context in SDL. On macOS it also selects ANGLE;
+// Android has EGL and GL ES 3 in the system, and SDL loads them itself.
 extern "C" void d3dgl_ConfigureSDL()
 {
+#ifdef __APPLE__
     // ANGLE picks its OpenGL back end by default on macOS. Metal is the target.
     setenv("ANGLE_DEFAULT_PLATFORM", "metal", 0);
     // SDL loads EGL and GLES by leaf name, which dyld does not search with @rpath.
@@ -579,6 +581,7 @@ extern "C" void d3dgl_ConfigureSDL()
         setenv("SDL_VIDEO_GL_DRIVER", gles.c_str(), 0);
         setenv("SDL_VIDEO_EGL_DRIVER", (dir + "libEGL.dylib").c_str(), 0);
     }
+#endif
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);

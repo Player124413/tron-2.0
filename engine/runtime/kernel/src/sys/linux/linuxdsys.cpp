@@ -171,7 +171,13 @@ LTRESULT _GetOrCopyFile(char *pTempPath, char *pFilename, char *pOutName, int ou
 
 LTRESULT dsi_LoadServerObjects(CClassMgr *pInfo)
 {
+#ifdef __ANDROID__
+	// The server objects are a shared object in the native library folder of the package, like the
+	// client shell. It keeps the name libObject.so there: Android's packager rejects other suffixes.
+	const char* pGameServerObjectName = "libObject.so";
+#else
 	const char* pGameServerObjectName = "./libObject.lto";
+#endif
 
     //load the GameServer shared object
     int version;
@@ -302,6 +308,16 @@ LTRESULT dsi_GetRenderMode(RMode *pMode)
     pMode->m_InternalName[0] = 0;
     pMode->m_bHWTnL = true;
     pMode->m_pNext = nullptr;
+#ifdef __ANDROID__
+    // The phone has no window modes to pick from: the render mode is the screen, and the picture fills
+    // it. The client shell asks for this mode, and the GL ES shim scales the back buffer to the window.
+    SDL_DisplayMode mode;
+    if (g_ClientGlob.m_window != nullptr && SDL_GetWindowDisplayMode(g_ClientGlob.m_window, &mode) == 0 && mode.w > 0 && mode.h > 0)
+    {
+        pMode->m_Width = mode.w;
+        pMode->m_Height = mode.h;
+    }
+#endif
     return LT_OK;
 }
 
@@ -318,6 +334,22 @@ LTRESULT dsi_SetRenderMode(RMode *pMode, const char *pName)
 {
     RMode currentMode;
     char message[256];
+
+#ifdef __ANDROID__
+    // A phone has no window modes: the window is the screen, and the shim scales the back buffer to
+    // it with its aspect. Take the mode of the screen, so the game draws at the resolution of the
+    // display instead of the 640x480 of the console variable defaults.
+    RMode screenMode;
+    if (dsi_GetRenderMode(&screenMode) == LT_OK)
+    {
+        RMode requested = *pMode;
+        pMode->m_Width = screenMode.m_Width;
+        pMode->m_Height = screenMode.m_Height;
+        if (requested.m_Width != pMode->m_Width || requested.m_Height != pMode->m_Height)
+            dsi_PrintToConsole("Android: the display is %dx%d. The game draws at that size; ScreenWidth "
+                "and ScreenHeight only change the picture inside it.", pMode->m_Width, pMode->m_Height);
+    }
+#endif
 
     if (r_TermRender(1, false) != LT_OK) {
         dsi_SetupMessageArgs(message, sizeof(message)-1, LT_UNABLETORESTOREVIDEO);
@@ -353,11 +385,23 @@ return LT_OK;      // DAN - temporary
 
 LTRESULT _GetOrCopyClientFile(char *pTempPath, const char *pFilename, char *pOutName, int outNameLen)
 {
+#ifdef __ANDROID__
+    // Android loads a shared object only when it sits in the native library folder of the package, and
+    // then by its leaf name: the linker namespace of the app refuses a dlopen of a file path there.
+    // The game modules are installed as libCShell.so, libCRes.so and libObject.so; see the gradle
+    // project. This is why the engine has no "./" here.
+    (void)pTempPath;
+    if ((int)strlen(pFilename) >= outNameLen)
+        return LT_ERROR;
+    memcpy(pOutName, pFilename, strlen(pFilename) + 1);
+    return LTTRUE;
+#else
     std::string fname{"./"};
     fname += pFilename;
     if(fname.length() < outNameLen)
         memcpy(pOutName, fname.c_str(), fname.length());
     return LTTRUE;      // DAN - temporary
+#endif
 }
 
 LTRESULT GetOrCopyClientFile(const char *pFilename, char *pOutName, int outNameLen, bool &bFileCopied)

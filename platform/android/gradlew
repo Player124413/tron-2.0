@@ -1,0 +1,22 @@
+#!/bin/sh
+# The wrapper of the tree, without the jar: gradle starts from a downloaded distribution when the
+# wrapper jar is absent. It is a small script of its own so that the repository holds no binary.
+#
+#   platform/android/gradlew <task>...
+#
+# GRADLE_USER_HOME, ANDROID_SDK_ROOT and ANDROID_NDK_HOME reach gradle from the environment.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+prop="$here/gradle/wrapper/gradle-wrapper.properties"
+url=$(sed -n 's/^distributionUrl=//p' "$prop" | sed 's/\\:/:/g')
+dist="${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper/dists/gradle-8.2.1"
+bin="$dist/gradle-8.2.1/bin/gradle"
+if [ ! -x "$bin" ]; then
+  echo "Downloading $url" >&2
+  mkdir -p "$dist"
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL "$url" -o "$tmp/gradle.zip"
+  unzip -q "$tmp/gradle.zip" -d "$dist"
+fi
+exec "$bin" --project-dir "$here" "$@"

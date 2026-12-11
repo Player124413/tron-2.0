@@ -221,6 +221,13 @@ else(WIN32)
 	../kernel/src/sys/linux/musicdriver.cpp
 	../kernel/src/sys/linux/input.cpp
     ${exec_src})
+	if(ANDROID)
+		# The folders of the app, and the touch zones. main() is the kernel's Linux one; SDL turns it
+		# into SDL_main, which SDLActivity calls on the thread that pumps the events.
+		set(exec_src ${exec_src}
+			${CMAKE_SOURCE_DIR}/platform/android/engine/android_engine.cpp
+			${CMAKE_SOURCE_DIR}/platform/android/engine/android_touch.cpp)
+	endif()
 endif(WIN32)
 
 if (ENABLE_OPENAL)
@@ -302,18 +309,27 @@ else(WIN32)
 	include_directories(../kernel/src/sys/linux
 		../shared/src/sys/linux)
 	set(libs ${libs}
-	    dl
 		pthread)
-
+	if(NOT ANDROID)
+		# Android has no libdl: dlopen lives in libc there, and the system libraries come from the
+		# NDK toolchain file.
+		set(libs ${libs} dl)
+	endif()
 endif(WIN32)
 
 if (ENABLE_OPENAL)
-	include_directories(
-		${OPENAL_INCLUDEDIR}
-		${MPG123_INCLUDEDIR})
-	set(libs ${libs}
-		${OPENAL_LINK_LIBRARIES}
-		${MPG123_LINK_LIBRARIES})
+	if(ANDROID)
+		# platform/android/cmake/android-deps.cmake built OpenAL Soft and mpg123 for this ABI and put
+		# their headers and static libraries in OPENAL_* and MPG123_*.
+		set(libs ${libs} ${OPENAL_LINK_LIBRARIES} ${MPG123_LINK_LIBRARIES} OpenSLES)
+	else()
+		include_directories(
+			${OPENAL_INCLUDEDIR}
+			${MPG123_INCLUDEDIR})
+		set(libs ${libs}
+			${OPENAL_LINK_LIBRARIES}
+			${MPG123_LINK_LIBRARIES})
+	endif()
 endif (ENABLE_OPENAL)
 
 if(ENABLE_DIRECTX)	# FIXME: set to find DirectX path
@@ -373,6 +389,11 @@ endif(ENABLE_VULKAN)
 
 if(ENABLE_D3D)
 	include_directories(../render_a/src/sys/d3d)
+	if(ANDROID)
+		# The D3D9 types and the Direct3D 9 interface come from the dxvk-native headers: the client
+		# passes IDirect3DDevice9 pointers around, and d3d9.h pulls in its own windows.h.
+		include_directories(${DXVK_INCLUDE_DIRS} ${GLES3_INCLUDE_DIR})
+	endif()
 	if(ENABLE_NULL_RENDER)
 		find_file(D3D9_HEADER d3d9.h PATHS ${DXVK_INCLUDE_DIRS} NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 		if(NOT D3D9_HEADER)
@@ -391,7 +412,7 @@ if(ENABLE_D3D)
 			${null_d3d9_device})
 	else()
 		set(libs ${libs} LIB_D3DRender)
-		if (APPLE OR EMSCRIPTEN)
+		if (APPLE OR EMSCRIPTEN OR ANDROID)
 			set(libs ${libs} LIB_D3D9GLES)
 		elseif (ENABLE_DXVK)
 			set(libs ${libs} dxvk_d3d9)
@@ -407,9 +428,19 @@ if(LT_VIDEO_FFMPEG)
 	set(libs ${libs} ${FFMPEG_BINK_LIBRARIES})
 endif()
 
-add_executable(${PROJECT_NAME} ${exec_src})
-set_target_properties(${PROJECT_NAME}
-	PROPERTIES OUTPUT_NAME Lithtech)
+if(ANDROID)
+	# Android starts a game through a Java activity, and the package holds shared objects only, so the
+	# engine is libmain.so: SDLActivity loads it and calls the SDL_main() inside (SDL renames main()
+	# on Android). The game modules (libCShell.so, libObject.lto, libClientFx.fxd) resolve the engine
+	# symbols when they load, so the engine keeps its symbols in the dynamic table.
+	add_library(${PROJECT_NAME} SHARED ${exec_src})
+	set_target_properties(${PROJECT_NAME}
+		PROPERTIES OUTPUT_NAME main)
+else()
+	add_executable(${PROJECT_NAME} ${exec_src})
+	set_target_properties(${PROJECT_NAME}
+		PROPERTIES OUTPUT_NAME Lithtech)
+endif()
 target_link_libraries(${PROJECT_NAME} ${libs})
 if(APPLE)
 	# libEGL.dylib and libGLESv2.dylib (ANGLE) sit next to the executable.

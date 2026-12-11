@@ -3,9 +3,10 @@ cmake_minimum_required(VERSION 3.16)
 
 find_package(SDL2 REQUIRED)
 
-if(LINUX)
+# Android has no pkg-config: the NDK toolchain file gives the include and link flags.
+if(LINUX AND NOT ANDROID)
 include(FindPkgConfig)
-endif(LINUX)
+endif(LINUX AND NOT ANDROID)
 
 add_library(${PROJECT_NAME} SHARED
     ../shared/TronVersionMgr.cpp
@@ -394,20 +395,31 @@ add_library(${PROJECT_NAME} SHARED
     TestBotThreats.cpp
     TestBotSandbox.cpp)
 
-set_target_properties(${PROJECT_NAME}
-    PROPERTIES OUTPUT_NAME Object
-    SUFFIX .lto)
+# Android loads the modules with dlopen by bare soname out of the APK's native library directory, so
+# they have to be .so files there; the desktop keeps the extension of the Windows build.
+if(ANDROID)
+    set_target_properties(${PROJECT_NAME}
+        PROPERTIES OUTPUT_NAME Object
+        SUFFIX .so)
+else(ANDROID)
+    set_target_properties(${PROJECT_NAME}
+        PROPERTIES OUTPUT_NAME Object
+        SUFFIX .lto)
+endif(ANDROID)
 
 add_definitions(-DNOPS2 -D_SERVERBUILD -DMEMTRACK_SERVER -D_NO_AI_ASSERT)
 if(MSVC)
     add_definitions(-D_SILENCE_STDEXT_HASH_DEPRECATION_WARNINGS)	# VC14 deprecated stdext::hash_*
 endif(MSVC)
 if(LINUX)
-    if(CMAKE_COMPILER_IS_GNUCC)
+    if(ANDROID)
+    # clang in the NDK: no -Werror and no -fno-gnu-unique (the flag does not exist there).
+    set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-fPIC")
+    elseif(CMAKE_COMPILER_IS_GNUCC)
     set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-Werror -Wno-write-strings -Wno-c++1z-compat -fPIC -fno-gnu-unique")
     else(CMAKE_COMPILER_IS_GNUCC)
     set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-Werror -Wno-write-strings -Wno-c++1z-compat -fPIC")
-    endif(CMAKE_COMPILER_IS_GNUCC)
+    endif(ANDROID)
     include_directories(${CMAKE_SOURCE_DIR}/json/single_include)
 endif(LINUX)
 

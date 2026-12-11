@@ -18,7 +18,16 @@ foreach(submodule json cppcodec)
 endforeach()
 
 
-if(APPLE)
+if(ANDROID)
+  # Android runs the D3D9 renderer on the in-tree GL ES 3 shim (platform/gles) on the EGL context of
+  # the SDL window. There is no display mode list: the window fills the screen.
+  # The pinned headers (dxvk-native) and the built libraries (SDL2, OpenAL Soft, mpg123) come from
+  # platform/android/cmake/android-deps.cmake.
+  include(${CMAKE_SOURCE_DIR}/platform/android/cmake/android-deps.cmake)
+  set(GL OFF)
+  set(VK ON)
+  set(LT_D3D9_GLES ON)
+elseif(APPLE)
   # The D3D9 renderer runs on the in-tree GL ES 3 shim (platform/gles) over ANGLE.
   find_package(PkgConfig)
   include(${CMAKE_SOURCE_DIR}/cmake/macos-deps.cmake)
@@ -37,19 +46,25 @@ elseif(NOT WIN32)
 endif()
 
 option(BUILD_ENGINE "Build engine" ON)
-if(WIN32)
+if(ANDROID)
+# Android has no DirectX: the D3D9 renderer of the engine runs on the in-tree GL ES 3 shim, as on
+# macOS. The audio backend is OpenAL Soft, the music player mpg123.
+option(ENABLE_D3D "Enable Direct3D" ON)
+option(ENABLE_DXVK "Enable DXVK" ON)
+option(ENABLE_OPENAL "Use OpenAL as audio backend" ON)
+option(ENABLE_OPENGL "Enable OpenGL 3.3" OFF)
+option(ENABLE_VULKAN "Enable Vulkan" OFF)
+option(ENABLE_DIRECTMUSIC "Use DirectMusic as music backend" OFF)
+elseif(WIN32)
 option(ENABLE_D3D "Enable Direct3D" ON)
 option(ENABLE_DIRECTX "Enable DirectX" ON)
 option(ENABLE_DIRECTSHOW "Enable DirectShow" ON)
 option(ENABLE_OPENAL "Use OpenAL as audio backend" OFF)
 option(ENABLE_DIRECTMUSIC "Use DirectMusic as music backend" ON)
-else(WIN32)
 option(ENABLE_OPENGL "Enable OpenGL 3.3" ${GL})
 option(ENABLE_VULKAN "Enable Vulkan" OFF)
 option(ENABLE_DXVK "Enable DXVK" ${VK})
-option(ENABLE_OPENAL "Use OpenAL as audio backend" ON)
-option(ENABLE_DIRECTMUSIC OFF)
-endif(WIN32)
+endif()
 option(ENABLE_NULL_RENDER "Link the null renderer instead of the Direct3D renderer" OFF)
 option(USE_INTERNAL_ZLIB "Use bundled zlib" ON)			# eventually want default to be OFF
 option(USE_INTERNAL_FREETYPE "Use bundled freetype" ON)	# eventually want default to be OFF
@@ -86,7 +101,7 @@ endif()
 
 if (ENABLE_DXVK)
 	option(ENABLE_D3D "Enable Direct3D" ON)
-	if(APPLE)
+	if(APPLE OR ANDROID)
 		add_definitions(-DLT_D3D9_GLES)
 	elseif(EMSCRIPTEN)
 		if(NOT ENABLE_NULL_RENDER)
@@ -98,7 +113,9 @@ if (ENABLE_DXVK)
 	add_definitions(-DUSE_DXVK)
 endif()
 
-if (ENABLE_OPENAL AND NOT WIN32)
+# OpenAL Soft and mpg123 are built by platform/android/cmake/android-deps.cmake for Android; there is
+# no pkg-config in the NDK toolchain file.
+if (ENABLE_OPENAL AND NOT WIN32 AND NOT ANDROID)
 	pkg_check_modules(OPENAL REQUIRED openal)
 	pkg_check_modules(MPG123 REQUIRED libmpg123)
 endif()
@@ -190,7 +207,7 @@ if(BUILD_ENGINE)
 
 	if(ENABLE_D3D AND NOT ENABLE_NULL_RENDER)
 		add_subdirectory(engine/runtime/render_a/src/sys/d3d)	# LIB_D3DRender
-		if(APPLE OR EMSCRIPTEN)
+		if(APPLE OR EMSCRIPTEN OR ANDROID)
 			add_subdirectory(platform/gles)	# LIB_D3D9GLES
 		endif()
 	endif()
@@ -222,7 +239,9 @@ add_subdirectory(engine/libs/RegMgr)
 add_subdirectory(engine/libs/LTGUIMgr)
 if(EMSCRIPTEN)
     add_subdirectory(platform/web/stubs/ServerDir)
-elseif(APPLE)
+elseif(APPLE OR ANDROID)
+    # The WON/Titan server directory needs sockets and threads. Multiplayer is out of scope, so the
+    # stub library only gives the factory, which returns NULL.
     add_subdirectory(engine/libs/ServerDir/stub)
 else()
     add_subdirectory(engine/libs/ServerDir)
@@ -234,7 +253,7 @@ add_subdirectory(game/client)	# ClientShellDLL
 add_subdirectory(game/server)		# ObjectDLL
 add_subdirectory(game/res/server)		# ServerRes
 
-if(NOT WIN32 AND NOT APPLE AND NOT EMSCRIPTEN)
+if(NOT WIN32 AND NOT APPLE AND NOT EMSCRIPTEN AND NOT ANDROID)
 add_subdirectory(tests/RegMgr)
 add_subdirectory(tests/CShell)
 add_subdirectory(tests/DynRes)

@@ -150,7 +150,10 @@ static bool RunFrame(ClientGlob *pGlob, bool &bPrevHighPriority)
         dsi_PrintToConsole("Running for %.1f seconds", (float)(SDL_GetTicks() - g_EngineStartMS) / 1000.0f);
     }
 
-#ifndef __EMSCRIPTEN__
+#if defined(__ANDROID__)
+    // The touch screen has no cursor to center. The look controls of the touch overlay move the
+    // view with mouse events, and the game's own mouse mapping stays off.
+#elif !defined(__EMSCRIPTEN__)
     // A VNC client sends absolute positions. A warp to the window center
     // makes each move count from the center, and XInput2 relative mode
     // gets no motion from XTEST. So use the plain motion deltas.
@@ -299,6 +302,10 @@ int RunClientApp()
 #ifdef __EMSCRIPTEN__
     // No SDL window in the browser build: the renderer gets its surface from the page.
     pGlob->m_window = nullptr;
+#elif defined(__ANDROID__)
+    // The activity owns the one window of the app, and SDL makes a window only once: the renderer
+    // creates it, in fullscreen, when the client shell sets its render mode.
+    pGlob->m_window = nullptr;
 #else
     SDL_Rect screenRect;
     SDL_GetDisplayBounds(0, &screenRect);
@@ -415,6 +422,11 @@ static void InstallCrashHandler()
 #if defined(LT_D3D9_GLES) && !defined(__EMSCRIPTEN__)
 extern "C" void d3dgl_ConfigureSDL();
 #endif
+#ifdef __ANDROID__
+// platform/android/engine/android_engine.cpp: the data folder has the files of the package, and the
+// cache folder is the writable one of the app.
+extern "C" void lt_android_engine_startup();
+#endif
 
 int main(int p1, char *p2[])
 {
@@ -430,6 +442,11 @@ int main(int p1, char *p2[])
 #endif
     InstallCrashHandler();
     LTMemInit();
+
+#ifdef __ANDROID__
+    // Before any file is opened: the engine opens its files relative to the working folder.
+    lt_android_engine_startup();
+#endif
 
     g_EngineStartMS = timeGetTime();
     if(! SetupArgs(p1, p2) )

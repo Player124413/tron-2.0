@@ -222,7 +222,12 @@ bool CClientFXDB::IsLoadedFx() const
 //-----------------------------------------------------------------
 // CClientFXDB DLL management
 //-----------------------------------------------------------------
-#ifdef WIN32
+#ifdef __ANDROID__
+// Android loads a shared object only from the native library folder of the package, by its leaf name.
+// The effect library is installed there as libClientFx.so.
+#define CLIENTFXDLL "libClientFx.so"
+#define PSEP "/"
+#elif defined(WIN32)
 #define CLIENTFXDLL "ClientFX.fxd"
 #define PSEP "\\"
 #else
@@ -241,6 +246,12 @@ bool CClientFXDB::LoadFxDll()
 	char sTmp[MAX_PATH + 1];
 	LTSNPrintF(sTmp, sizeof(sTmp), "Game%s%s", PSEP, sName);
 
+#ifdef __ANDROID__
+	// The linker namespace of an Android app resolves a name, not a path, in the native library folder.
+	m_hDLLInst = ::LoadLibrary(sName);
+	if (!m_hDLLInst)
+		return false;
+#else
 	//if we have a local copy use it
 	if( CWinUtil::FileExist( sTmp ))
 	{
@@ -273,6 +284,7 @@ bool CClientFXDB::LoadFxDll()
 	else
 		return false;
 #endif
+#endif // __ANDROID__
 
 	//merge our interface database with the database in the DLL we just loaded.
 	TSetMasterFn pSetMasterFn = (TSetMasterFn)GetProcAddress(m_hDLLInst, "SetMasterDatabase");

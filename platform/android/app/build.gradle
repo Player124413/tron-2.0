@@ -1,0 +1,77 @@
+// The Android package of Tron 2.0. It holds the engine (libmain.so), SDL2 (libSDL2.so), the game
+// modules, and the data of the game in assets/. gradle calls CMake once per ABI for the native part,
+// then TronActivity.java copies the assets into the app's internal files folder on the first start.
+def buildAsLibrary = project.hasProperty('BUILD_AS_LIBRARY')
+def buildAsApplication = !buildAsLibrary
+
+apply plugin: buildAsApplication ? 'com.android.application' : 'com.android.library'
+
+android {
+    namespace "org.tron2.android"
+    compileSdk 34
+    ndkVersion System.getenv("ANDROID_NDK_VERSION") ?: "26.3.11579264"
+
+    defaultConfig {
+        if (buildAsApplication) {
+            applicationId "org.tron2.android"
+        }
+        minSdk 19
+        targetSdk 34
+        versionCode 1
+        versionName System.getenv("TRON_ANDROID_VERSION") ?: "1.0"
+
+        // The engine builds for these; a release can cut the list with -PabiFilters.
+        ndk {
+            abiFilters(*((project.findProperty("abiFilters") ?: "arm64-v8a").toString().split(",")))
+        }
+
+        externalNativeBuild {
+            cmake {
+                // ARMv7 has no 64-bit types in the NDK's libc++ unless this is on.
+                arguments "-DANDROID_STL=c++_static", "-DANDROID_PLATFORM=android-19"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            // The top-level CMakeLists.txt of the repository: the engine, the game modules and the
+            // renderer have one build description on every platform. On ANDROID it takes the branch
+            // that builds SDL2, OpenAL Soft and mpg123 through platform/android/cmake/android-deps.cmake.
+            path "../../../CMakeLists.txt"
+            version System.getenv("CMAKE_VERSION") ?: "3.22.1+"
+        }
+    }
+
+    sourceSets {
+        main {
+            // The data of the game, staged by platform/android/build.sh.
+            assets.srcDirs = [System.getenv("TRON_ANDROID_ASSETS") ?: "src/main/assets"]
+            // The game modules are shared objects: the packager takes them from jniLibs, so they land in
+            // the native library folder, the only place where Android lets an app dlopen them.
+            jniLibs.srcDirs = [System.getenv("TRON_ANDROID_JNILIBS") ?: "../../build-android-modules"]
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    packagingOptions {
+        // The engine, the modules and the game data are all that a package needs.
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+}

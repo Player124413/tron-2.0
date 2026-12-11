@@ -7,6 +7,11 @@
 #include "impl_common.h"
 #include "client_filemgr.h"
 
+#ifdef __ANDROID__
+// platform/android/engine/android_engine.cpp: the cache folder of the app, made at startup.
+extern const char *g_pszAndroidCacheDir;
+#endif
+
 
 typedef void* HLTFileTree; //class HLTFileTree;
 struct FileIdentifier;
@@ -225,7 +230,13 @@ void CClientFileMgr::OnConnect(CBaseConn *serverID) {
         dl_TieOff(&m_ServerFiles[i]);
 
     // Setup the cache tree.
+#ifdef __ANDROID__
+    // Android has no "c:\de_cache": the writable cache folder of the app holds the files that the
+    // server sends during a session. android_engine.cpp sets it, or leaves this one in place.
+    df_OpenTree(g_pszAndroidCacheDir ? g_pszAndroidCacheDir : ".", m_hCacheTree);
+#else
     df_OpenTree("c:\\de_cache", m_hCacheTree);
+#endif
 
     // Init the file transfer client.
     initStruct.m_pNetMgr = &g_pClientMgr->m_NetMgr;

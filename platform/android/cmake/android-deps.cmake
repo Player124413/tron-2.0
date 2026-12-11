@@ -1,0 +1,203 @@
+# Pinned third-party files for the Android build, and the libraries built from them.
+#
+# The NDK toolchain file sets ANDROID_ABI and the compiler; this file adds what the engine expects:
+#
+#  - Direct3D 9 headers from dxvk-native native-1.9.2b (zlib licence). Android uses the headers only:
+#    the D3D9 device is the in-tree GL ES 3 shim of platform/gles, on the EGL context of the SDL window.
+#  - SDL2 2.32.10 (zlib licence), built from source for the ABI, as a shared library. SDLActivity.java
+#    of the Java side loads it.
+#  - OpenAL Soft 1.25.2 (LGPL 2.1 or later) and mpg123 1.33.7 (LGPL 2.1 or later): the audio backend
+#    and the music player of the engine, statically linked into libmain.so.
+#
+# Everything lands in ${ANDROID_DEPS_DIR} (default: the build tree), per ABI, and is built once:
+# the stamp file of each library holds its version and the ABI.
+#
+# This file is included before any target is defined, and it is the only place that knows the
+# download URLs and the build options of the libraries.
+
+set(ANDROID_DEPS_DIR "${CMAKE_BINARY_DIR}/_deps" CACHE PATH "Download and build folder for the Android dependencies")
+
+if(NOT ANDROID_ABI)
+  message(FATAL_ERROR "ANDROID_ABI is not set: configure with the NDK toolchain file (-DCMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake)")
+endif()
+
+function(lt_android_fetch url file sha256)
+  if(NOT EXISTS "${file}")
+    message(STATUS "Downloading ${url}")
+    file(DOWNLOAD "${url}" "${file}.part" EXPECTED_HASH SHA256=${sha256} STATUS st TLS_VERIFY ON)
+    list(GET st 0 code)
+    if(NOT code EQUAL 0)
+      file(REMOVE "${file}.part")
+      message(FATAL_ERROR "Download failed: ${url}: ${st}")
+    endif()
+    file(RENAME "${file}.part" "${file}")
+  endif()
+endfunction()
+
+# Runs a build in a sub folder with the NDK toolchain of this configure, and logs it to a file.
+# The Android toolchain needs the same arguments for a nested build as for the main one.
+function(lt_android_build name source_dir build_dir log_file)
+  file(MAKE_DIRECTORY "${build_dir}")
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}"
+      -S "${source_dir}" -B "${build_dir}"
+      "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"
+      "-DANDROID_ABI=${ANDROID_ABI}"
+      "-DANDROID_PLATFORM=${ANDROID_PLATFORM}"
+      "-DCMAKE_BUILD_TYPE=Release"
+      ${ARGN}
+    RESULT_VARIABLE _r OUTPUT_FILE "${log_file}" ERROR_FILE "${log_file}")
+  if(NOT _r EQUAL 0)
+    message(FATAL_ERROR "Configure of ${name} failed, see ${log_file}")
+  endif()
+  execute_process(COMMAND "${CMAKE_COMMAND}" --build "${build_dir}" --parallel
+    RESULT_VARIABLE _r OUTPUT_FILE "${log_file}" APPEND ERROR_FILE "${log_file}")
+  if(NOT _r EQUAL 0)
+    message(FATAL_ERROR "Build of ${name} failed, see ${log_file}")
+  endif()
+endfunction()
+
+set(_abi_dir "${ANDROID_DEPS_DIR}/${ANDROID_ABI}")
+file(MAKE_DIRECTORY "${_abi_dir}")
+
+# dxvk-native headers: the D3D9 types and the Direct3D 9 interface, shared by the renderer and the client.
+set(_dxvk_version "native-1.9.2b")
+set(_dxvk_tgz "${ANDROID_DEPS_DIR}/dxvk-native-1.9.2b.tar.gz")
+lt_android_fetch("https://github.com/Joshua-Ashton/dxvk-native/archive/refs/tags/${_dxvk_version}.tar.gz"
+  "${_dxvk_tgz}" cc8779310632793f8ef3e9111584bcf3260d82f447ebed83dee91acf5af7ae71)
+set(_dxvk_dir "${ANDROID_DEPS_DIR}/dxvk-native")
+if(NOT EXISTS "${_dxvk_dir}/include/native/directx/d3d9.h")
+  file(ARCHIVE_EXTRACT INPUT "${_dxvk_tgz}" DESTINATION "${ANDROID_DEPS_DIR}/dxvk-extract"
+    PATTERNS "dxvk-native-${_dxvk_version}/include/native")
+  file(RENAME "${ANDROID_DEPS_DIR}/dxvk-extract/dxvk-native-${_dxvk_version}" "${_dxvk_dir}")
+  file(REMOVE_RECURSE "${ANDROID_DEPS_DIR}/dxvk-extract")
+endif()
+set(DXVK_INCLUDE_DIRS
+  "${_dxvk_dir}/include/native/directx"
+  "${_dxvk_dir}/include/native/windows"
+  "${_dxvk_dir}/include/native/wsi"
+  "${_dxvk_dir}/include/native")
+set(D3D9_HEADER "${_dxvk_dir}/include/native/directx/d3d9.h")
+
+# SDL2, as a shared library. The Java side loads libSDL2.so, and SDLActivity needs the shared one:
+# it loads libmain.so and calls the SDL_main() in it.
+set(_sdl2_version "2.32.10")
+set(_sdl2_prefix "${_abi_dir}/sdl2")
+set(_sdl2_stamp "${_sdl2_prefix}/.stamp")
+if(NOT EXISTS "${_sdl2_stamp}")
+  set(_sdl2_tgz "${ANDROID_DEPS_DIR}/SDL2-${_sdl2_version}.tar.gz")
+  lt_android_fetch("https://github.com/libsdl-org/SDL/archive/refs/tags/release-${_sdl2_version}.tar.gz"
+    "${_sdl2_tgz}" 03f9d7c191a837525c9cda6406af2f2e48be02b5e7eb03d949cc9f1e9ca41c8b)
+  file(ARCHIVE_EXTRACT INPUT "${_sdl2_tgz}" DESTINATION "${ANDROID_DEPS_DIR}/sdl2-src"
+    PATTERNS "SDL-release-${_sdl2_version}/*")
+  # The audio and the joystick of SDL stay on: the OpenAL backend reads the audio device itself, but
+  # SDL's timer, event and video subsystems run the app, and the gamepad path of the engine is SDL's.
+  lt_android_build(SDL2 "${ANDROID_DEPS_DIR}/sdl2-src/SDL-release-${_sdl2_version}"
+    "${_abi_dir}/sdl2-build" "${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log"
+    "-DCMAKE_INSTALL_PREFIX=${_sdl2_prefix}"
+    "-DSDL_SHARED=ON" "-DSDL_STATIC=OFF" "-DSDL_TEST=OFF"
+    "-DSDL_HIDAPI=OFF" "-DSDL_LIBUDEV=OFF" "-DSDL_WAYLAND=OFF" "-DSDL_KMSDRM=OFF")
+  execute_process(COMMAND "${CMAKE_COMMAND}" --install "${_abi_dir}/sdl2-build" --prefix "${_sdl2_prefix}"
+    RESULT_VARIABLE _r OUTPUT_FILE "${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log" APPEND ERROR_FILE "${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log")
+  if(NOT _r EQUAL 0)
+    message(FATAL_ERROR "Install of SDL2 failed, see ${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log")
+  endif()
+  file(WRITE "${_sdl2_stamp}" "${_sdl2_version} ${ANDROID_ABI}\n")
+endif()
+# The 12 find_package(SDL2) sites of the tree ask for the config file of platform/android/cmake/sdl2,
+# which answers from this prefix. The prefix is also a normal variable of the engine, which includes
+# this file before the targets that use SDL2.
+set(ANDROID_SDL2_PREFIX "${_sdl2_prefix}" CACHE PATH "The SDL2 build of this ABI")
+set(SDL2_INCLUDE_DIRS "${_sdl2_prefix}/include/SDL2")
+set(SDL2_LIBRARIES "${_sdl2_prefix}/lib/libSDL2.so")
+# find_package reads the cache, and every sub directory asks again: FORCE keeps the shim in place.
+set(SDL2_DIR "${CMAKE_SOURCE_DIR}/platform/android/cmake/sdl2" CACHE PATH "The SDL2 of the Android build" FORCE)
+
+# OpenAL Soft, static, through CMake's FindOpenAL variables (OPENAL_INCLUDEDIR, OPENAL_LINK_LIBRARIES).
+set(_openal_version "1.25.2")
+set(_openal_prefix "${_abi_dir}/openal")
+set(_openal_stamp "${_openal_prefix}/.stamp")
+if(NOT EXISTS "${_openal_stamp}")
+  set(_openal_tgz "${ANDROID_DEPS_DIR}/openal-soft-${_openal_version}.tar.gz")
+  lt_android_fetch("https://github.com/kcat/openal-soft/archive/refs/tags/${_openal_version}.tar.gz"
+    "${_openal_tgz}" fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894)
+  file(ARCHIVE_EXTRACT INPUT "${_openal_tgz}" DESTINATION "${ANDROID_DEPS_DIR}/openal-src"
+    PATTERNS "openal-soft-${_openal_version}/*")
+  # The engine opens the device itself and decodes with mpg123; examples, utilities and the tests of
+  # the library are dead weight in the APK.
+  lt_android_build(OpenAL "${ANDROID_DEPS_DIR}/openal-src/openal-soft-${_openal_version}"
+    "${_abi_dir}/openal-build" "${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log"
+    "-DCMAKE_INSTALL_PREFIX=${_openal_prefix}"
+    "-DLIBTYPE=STATIC" "-DALSOFT_EXAMPLES=OFF" "-DALSOFT_UTILS=OFF" "-DALSOFT_TESTS=OFF"
+    "-DALSOFT_BACKEND_OPENSL=ON" "-DALSOFT_BACKEND_WAVE=ON" "-DALSOFT_NO_CONFIG_UTIL=ON")
+  execute_process(COMMAND "${CMAKE_COMMAND}" --install "${_abi_dir}/openal-build" --prefix "${_openal_prefix}"
+    RESULT_VARIABLE _r OUTPUT_FILE "${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log" APPEND ERROR_FILE "${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log")
+  if(NOT _r EQUAL 0)
+    message(FATAL_ERROR "Install of OpenAL Soft failed, see ${ANDROID_DEPS_DIR}/openal-${ANDROID_ABI}.log")
+  endif()
+  file(WRITE "${_openal_stamp}" "${_openal_version} ${ANDROID_ABI}\n")
+endif()
+set(OPENAL_INCLUDEDIR "${_openal_prefix}/include")
+find_library(OPENAL_LIBRARY NAMES openal libopenal.a PATHS "${_openal_prefix}/lib" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+if(NOT OPENAL_LIBRARY)
+  message(FATAL_ERROR "OpenAL Soft built into ${_openal_prefix} but has no library in its lib folder")
+endif()
+set(OPENAL_LINK_LIBRARIES "${OPENAL_LIBRARY}" OpenSLES log)
+
+# mpg123, static: the engine decodes the music files with it.
+set(_mpg123_version "1.33.7")
+set(_mpg123_prefix "${_abi_dir}/mpg123")
+set(_mpg123_stamp "${_mpg123_prefix}/.stamp")
+if(NOT EXISTS "${_mpg123_stamp}")
+  set(_mpg123_tgz "${ANDROID_DEPS_DIR}/mpg123-${_mpg123_version}.tar.bz2")
+  lt_android_fetch("https://www.mpg123.de/download/mpg123-${_mpg123_version}.tar.bz2"
+    "${_mpg123_tgz}" 31d0e35a4ca567ec9b5ebda6c3062bb4435d6d3eacd6ef0d95cadd7854dc03ee)
+  file(ARCHIVE_EXTRACT INPUT "${_mpg123_tgz}" DESTINATION "${ANDROID_DEPS_DIR}/mpg123-src"
+    PATTERNS "mpg123-${_mpg123_version}/*")
+  # mpg123 has an autotools build. Its CMake build is unofficial, so run configure with the NDK
+  # compilers, as platform/web/scripts/container-build.sh does for the browser build.
+  set(_mpg123_arch "arm64")
+  if(ANDROID_ABI STREQUAL "armeabi-v7a")
+    set(_mpg123_arch "arm")
+  elseif(ANDROID_ABI STREQUAL "x86_64")
+    set(_mpg123_arch "x86-64")
+  elseif(ANDROID_ABI STREQUAL "x86")
+    set(_mpg123_arch "x86")
+  endif()
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E env
+      "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" "RANLIB=${CMAKE_RANLIB}" "STRIP=${CMAKE_STRIP}"
+      "CFLAGS=-O2 -fPIC --sysroot=${CMAKE_SYSROOT}"
+      "LDFLAGS=--sysroot=${CMAKE_SYSROOT}"
+      "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}/configure"
+      "--host=$(uname -m)-linux-android" "--with-cpu=${_mpg123_arch}"
+      --disable-shared --enable-static --disable-components --enable-libmpg123
+      "--prefix=${_mpg123_prefix}"
+    WORKING_DIRECTORY "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}"
+    RESULT_VARIABLE _r OUTPUT_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log" ERROR_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
+  if(NOT _r EQUAL 0)
+    message(FATAL_ERROR "Configure of mpg123 failed, see ${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
+  endif()
+  execute_process(COMMAND "${CMAKE_MAKE_PROGRAM}" -j
+    WORKING_DIRECTORY "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}"
+    RESULT_VARIABLE _r OUTPUT_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log" APPEND ERROR_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
+  if(NOT _r EQUAL 0)
+    message(FATAL_ERROR "Build of mpg123 failed, see ${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
+  endif()
+  execute_process(COMMAND "${CMAKE_MAKE_PROGRAM}" install
+    WORKING_DIRECTORY "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}"
+    RESULT_VARIABLE _r OUTPUT_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log" APPEND ERROR_FILE "${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
+  if(NOT _r EQUAL 0)
+    message(FATAL_ERROR "Install of mpg123 failed, see ${ANDROID_DEPS_DIR}/mpg123-${ANDROID_ABI}.log")
+  endif()
+  file(WRITE "${_mpg123_stamp}" "${_mpg123_version} ${ANDROID_ABI}\n")
+endif()
+set(MPG123_INCLUDEDIR "${_mpg123_prefix}/include")
+find_library(MPG123_LIBRARY NAMES mpg123 libmpg123.a PATHS "${_mpg123_prefix}/lib" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+if(NOT MPG123_LIBRARY)
+  message(FATAL_ERROR "mpg123 built into ${_mpg123_prefix} but has no library in its lib folder")
+endif()
+set(MPG123_LINK_LIBRARIES "${MPG123_LIBRARY}")
+
+# The GL headers come with the NDK sysroot; platform/gles includes EGL/egl.h and GLES3/gl3.h.
+set(GLES3_INCLUDE_DIR "${CMAKE_SYSROOT}/usr/include")

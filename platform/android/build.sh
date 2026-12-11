@@ -1,0 +1,155 @@
+#!/bin/bash
+# Builds the Android package (APK) of Tron 2.0.
+#
+#   platform/android/build.sh                 build the native part, stage the data, make the APK
+#   platform/android/build.sh --no-native     only stage the data and make the APK from the last native build
+#   platform/android/build.sh --install       also install the APK on the device of adb
+#   platform/android/build.sh clean           remove the build folders
+#
+# Environment:
+#   ANDROID_SDK_ROOT, ANDROID_NDK_VERSION     the SDK and the NDK (the build takes the one of sdkmanager)
+#   TRON_GAME_DIR                             the retail Tron 2.0 folder (default: /game). Its .rez files,
+#                                             Movies/, autoexec.cfg and Profiles/ go into the package.
+#   TRON_ANDROID_ABI                          the ABI (default: arm64-v8a)
+#   TRON_ANDROID_ASSETS, TRON_ANDROID_JNILIBS  where the staged data and modules go (gradle reads them)
+#   TRON_ANDROID_VERSION                      the version of the package (default: the commit)
+#   TRON_NO_RETAIL=1                          make a package without retail data (the engine starts and
+#                                             stops without the resources: a test of the build only)
+#
+# The engine, SDL2 and the game modules are built by gradle through CMake: the top-level CMakeLists.txt of
+# the repository, whose ANDROID branch builds SDL2, OpenAL Soft and mpg123 through
+# platform/android/cmake/android-deps.cmake. The engine is libmain.so, SDLActivity loads it, and the
+# modules are libCShell.so, libCRes.so, libObject.so and libClientFx.so. The packager takes the native
+# libraries from jniLibs, so this script copies them there: everything that the package needs at run time
+# and that CMake builds outside the app target (SDL2, the modules) has to be there.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ANDROID="$ROOT/platform/android"
+ABI="${TRON_ANDROID_ABI:-arm64-v8a}"
+GAME_DIR="${TRON_GAME_DIR:-/game}"
+ASSETS="${TRON_ANDROID_ASSETS:-$ANDROID/app/src/main/assets}"
+JNILIBS="${TRON_ANDROID_JNILIBS:-$ANDROID/app/src/main/jniLibs}"
+NATIVE="$ANDROID/app/.cxx" # gradle's native build folder (the CMake tree of every ABI is under it)
+VERSION="${TRON_ANDROID_VERSION:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo 0)}"
+
+usage() {
+  sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+}
+build=1
+install=0
+case "${1:-}" in
+  -h|--help) usage ;;
+  --no-native) build=0 ;;
+  --install) install=1 ;;
+  clean)
+    rm -rf "$ANDROID/.gradle" "$ANDROID/build" "$ANDROID/app/build" "$ANDROID/app/.cxx" "$ASSETS" "$JNILIBS"
+    echo "Removed the Android build folders"
+    exit 0
+    ;;
+  "") ;;
+  *) echo "Unknown argument: $1 (try --help)" >&2; exit 1 ;;
+esac
+
+# The retail data of the game: the archives of the patches too, since the string table of the dialogue
+# is in GameDLL.rez. Without them the package is only a test of the build.
+stage_assets() {
+  rm -rf "$ASSETS"
+  mkdir -p "$ASSETS"
+  if [ ! -f "$GAME_DIR/engine.rez" ] && [ ! -f "$GAME_DIR/Engine.REZ" ]; then
+    if [ "${TRON_NO_RETAIL:-0}" != 1 ]; then
+      echo "No Tron 2.0 data in $GAME_DIR (engine.rez)." >&2
+      echo "Set TRON_GAME_DIR to the retail folder, or TRON_NO_RETAIL=1 for a build test." >&2
+      exit 1
+    fi
+    echo "No retail data: the package holds the engine and the modules only" >&2
+    return 0
+  fi
+  # The four archives that the client opens, in the lower case names that it uses.
+  local n
+  for n in engine game game2 sound; do
+    local src
+    src=$(find "$GAME_DIR" -maxdepth 1 -iname "$n.rez" -print -quit)
+    [ -n "$src" ] || { echo "Missing $n.rez in $GAME_DIR" >&2; exit 1; }
+    cp "$src" "$ASSETS/$n.rez"
+  done
+  # The patches, with the names that the client opens them by.
+  for n in GameDLL.rez Gamep3.rez Gamep4.rez gamep5.rez gamep6.rez; do
+    local src
+    src=$(find "$GAME_DIR" -maxdepth 1 -iname "$n" -print -quit)
+    [ -n "$src" ] && cp "$src" "$ASSETS/$n"
+  done
+  [ -d "$GAME_DIR/Movies" ] && cp -r "$GAME_DIR/Movies" "$ASSETS/Movies"
+  [ -f "$GAME_DIR/autoexec.cfg" ] || { echo "Missing autoexec.cfg in $GAME_DIR" >&2; exit 1; }
+  cp "$GAME_DIR/autoexec.cfg" "$ASSETS/autoexec.cfg"
+  [ -d "$GAME_DIR/Profiles" ] && cp -r "$GAME_DIR/Profiles" "$ASSETS/Profiles"
+  # The launcher icon: the icon of the retail executable, as in the macOS app.
+  if [ -f "$GAME_DIR/Tron.exe" ]; then
+    node "$ANDROID/make-icons.mjs" "$GAME_DIR/Tron.exe" "$ANDROID/app/src/main/res"
+  fi
+  echo "Data staged in $ASSETS"
+}
+
+# The game modules, as the native library folder of the package: Android loads them from there and only
+# by a name without a path.
+stage_modules() {
+  # The CMake tree that gradle made for the ABI.
+  local engine
+  engine=$(find "$NATIVE" -type f -name libmain.so -path "*$ABI*" -print -quit 2>/dev/null || true)
+  if [ -z "$engine" ]; then
+    echo "No libmain.so for $ABI under $NATIVE" >&2
+    echo "Run without --no-native first (gradle builds the native part)." >&2
+    exit 1
+  fi
+  local tree
+  tree=$(dirname "$engine")
+  rm -rf "$JNILIBS"
+  mkdir -p "$JNILIBS/$ABI"
+  local mod
+  for mod in engine/runtime/client/libmain.so \
+             game/client/libCShell.so game/res/client/libCRes.so \
+             game/server/libObject.so game/clientfx/libClientFx.so; do
+    local src="$tree/$mod"
+    if [ ! -f "$src" ]; then
+      echo "Missing $src (was the native build of $ABI done?)" >&2
+      exit 1
+    fi
+    cp "$src" "$JNILIBS/$ABI/$(basename "$mod")"
+    echo "  $(basename "$mod")"
+  done
+  # SDL2 is the activity's library: SDLActivity loads it before the engine, and the engine links it.
+  local deps="${ANDROID_DEPS_DIR:-$tree/_deps}/$ABI/sdl2/lib/libSDL2.so"
+  if [ ! -f "$deps" ]; then
+    echo "Missing $deps (was the native build of $ABI done?)" >&2
+    exit 1
+  fi
+  cp "$deps" "$JNILIBS/$ABI/libSDL2.so"
+  echo "  libSDL2.so"
+  echo "Modules staged in $JNILIBS/$ABI"
+}
+
+export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+if [ "$build" = 1 ]; then
+  # The native part first: the modules come out of the CMake tree that gradle makes, and the package
+  # takes them from jniLibs, so they are staged before the packaging run.
+  echo "gradle: the native build of $ABI"
+  ( cd "$ANDROID" && ./gradlew --no-daemon -PabiFilters="$ABI" buildCMakeDebug )
+fi
+
+stage_assets
+stage_modules
+
+echo "gradle: the package"
+( cd "$ANDROID" && ./gradlew --no-daemon -PabiFilters="$ABI" assembleDebug )
+
+# The APK: one per variant. assembleDebug puts it in app/build/outputs/apk/debug.
+APK=$(find "$ANDROID/app/build/outputs/apk" -name "*.apk" -print -quit)
+if [ -z "$APK" ]; then
+  echo "No APK under $ANDROID/app/build/outputs/apk" >&2
+  exit 1
+fi
+echo "Package: $APK ($(du -h "$APK" | cut -f1))"
+
+if [ "$install" = 1 ]; then
+  "${ANDROID_SDK_ROOT:-/opt/android-sdk}/platform-tools/adb" install -r "$APK"
+fi

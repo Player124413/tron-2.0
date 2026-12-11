@@ -142,6 +142,11 @@ extern int32 g_CV_RenderEnable;
 extern int32 g_CV_ForceSoundDisable;
 extern int32 g_CV_DrawDebugGeometry;
 
+#ifdef __ANDROID__
+// platform/android/engine/android_touch.cpp: the touch zones put their keys and motion into the queue.
+extern "C" void lt_android_touch_pump();
+#endif
+
 #ifdef LITHTECH_ESD
 ILTRealAudioPlayer* g_pRealAudioPlayer = LTNULL;
 ILTRealVideoPlayer* g_pRealVideoPlayer = LTNULL;
@@ -1115,6 +1120,11 @@ LTRESULT CClientMgr::Update()
 	g_ClientGlob.m_mousewheel = 0;
 	ApplyReleasesAfterRead();
 	PushDebugInputFile();
+#ifdef __ANDROID__
+	// platform/android/engine/android_touch.cpp: the keys and the motion of the touch zones of this
+	// frame, into the queue before it is read.
+	lt_android_touch_pump();
+#endif
 	while( SDL_PollEvent( &e ) != 0 )
 	{
 		if( e.type == SDL_QUIT )

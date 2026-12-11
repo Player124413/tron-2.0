@@ -2,9 +2,10 @@ project(LIB_LTMem)
 
 find_package(SDL2 REQUIRED)
 
-if(LINUX)
+# Android has no pkg-config: the NDK toolchain file gives the include and link flags.
+if(LINUX AND NOT ANDROID)
 find_package(PkgConfig REQUIRED)
-endif(LINUX)
+endif(LINUX AND NOT ANDROID)
 
 add_library(${PROJECT_NAME} STATIC
 	ltmem.cpp
