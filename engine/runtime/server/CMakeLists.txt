@@ -122,6 +122,9 @@ else(WIN32)
 		../kernel/net/src/sys/linux/linux_ltthread.cpp
 		../kernel/src/sys/linux/bindmgr.cpp
 		../kernel/src/sys/linux/dutil.cpp
+		# stringmgr keeps its table in a CMapWordToPtr of stdlith, and the linker needs the body of the
+		# map as well: the file is next to stringmgr and the client already compiles it.
+		../kernel/src/sys/linux/stringhelper.cpp
 		../kernel/src/sys/linux/stringmgr.cpp
 		../kernel/src/sys/linux/counter.cpp
 		../kernel/io/src/sys/linux/linuxfile.cpp
