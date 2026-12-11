@@ -412,5 +412,12 @@ if(LINUX)
     set_target_properties(${PROJECT_NAME} PROPERTIES
         BUILD_WITH_INSTALL_RPATH TRUE
         INSTALL_RPATH "$ORIGIN/")
-    target_link_libraries(${PROJECT_NAME} LIB_DynRes pthread)
+    if(ANDROID)
+        # bionic has no libpthread: the threads of the device live in libc. The rpath above is the
+        # $ORIGIN of the desktop, where the engine sits next to the modules; on the device every
+        # library is in the same package folder and the linker of Android finds it by name.
+        target_link_libraries(${PROJECT_NAME} LIB_DynRes)
+    else()
+        target_link_libraries(${PROJECT_NAME} LIB_DynRes pthread)
+    endif()
 endif(LINUX)
