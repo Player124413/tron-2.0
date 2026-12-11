@@ -190,11 +190,15 @@ if(NOT EXISTS "${_mpg123_stamp}")
   # The target triplet of configure, by ABI: a CMake string knows nothing about $(uname -m), that text
   # reaches configure as it is, configure runs it as shell and passes three words to config.sub, which
   # answers "too many arguments" and stops the configure. The NDK spells the same triplets for clang.
-  set(_mpg123_arch "arm64")
+  # --with-cpu names a decoder set of the library, not a machine of the NDK: 'arm64' and 'arm' are not
+  # in that list, the configure stops with "Unknown CPU type". AArch64 answers to 'aarch64', which packs
+  # the NEON64 decoder with the generic dithered one; ARMv7 answers to 'arm_fpu', the same pack with the
+  # NEON and the integer decoder, chosen at run time.
+  set(_mpg123_arch "aarch64")
   set(_mpg123_host "aarch64-linux-android")
   set(_mpg123_build "x86_64-pc-linux-gnu")
   if(ANDROID_ABI STREQUAL "armeabi-v7a")
-    set(_mpg123_arch "arm")
+    set(_mpg123_arch "arm_fpu")
     set(_mpg123_host "armv7a-linux-androideabi")
   elseif(ANDROID_ABI STREQUAL "x86_64")
     set(_mpg123_arch "x86-64")
