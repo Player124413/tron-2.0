@@ -308,12 +308,12 @@ if(WIN32)
 else(WIN32)
 	include_directories(../kernel/src/sys/linux
 		../shared/src/sys/linux)
-	set(libs ${libs}
-		pthread)
 	if(NOT ANDROID)
-		# Android has no libdl: dlopen lives in libc there, and the system libraries come from the
-		# NDK toolchain file.
-		set(libs ${libs} dl)
+		# bionic has no libpthread and no libdl: the threads and dlopen of Android live in libc, and
+		# the system libraries come from the NDK toolchain file.
+		set(libs ${libs}
+			pthread
+			dl)
 	endif()
 endif(WIN32)
 
