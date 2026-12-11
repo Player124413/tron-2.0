@@ -6,7 +6,7 @@
 #    the D3D9 device is the in-tree GL ES 3 shim of platform/gles, on the EGL context of the SDL window.
 #  - SDL2 2.32.10 (zlib licence), built from source for the ABI, as a shared library. SDLActivity.java
 #    of the Java side loads it.
-#  - OpenAL Soft 1.25.2 (LGPL 2.1 or later) and mpg123 1.33.7 (LGPL 2.1 or later): the audio backend
+#  - OpenAL Soft 1.24.1 (LGPL 2.1 or later) and mpg123 1.33.7 (LGPL 2.1 or later): the audio backend
 #    and the music player of the engine, statically linked into libmain.so.
 #
 # Everything lands in ${ANDROID_DEPS_DIR} (default: the build tree), per ABI, and is built once:
@@ -179,22 +179,29 @@ set(_mpg123_prefix "${_abi_dir}/mpg123")
 set(_mpg123_stamp "${_mpg123_prefix}/.stamp")
 if(NOT EXISTS "${_mpg123_stamp}")
   set(_mpg123_tgz "${ANDROID_DEPS_DIR}/mpg123-${_mpg123_version}.tar.bz2")
-  # TODO: the SHA-256 below was not checked against the downloaded file (the host was out of reach of
-  # the machine that wrote this file). The first build verifies it: EXPECTED_HASH fails the download if
-  # it is wrong, and the log names the file. Update the number from the file then, or from a mirror.
+  # The hash was checked by a real run: the download passes and configure starts, which it does only
+  # after the EXPECTED_HASH of lt_android_fetch accepts the file.
   lt_android_fetch("https://www.mpg123.de/download/mpg123-${_mpg123_version}.tar.bz2"
     "${_mpg123_tgz}" 31d0e35a4ca567ec9b5ebda6c3062bb4435d6d3eacd6ef0d95cadd7854dc03ee)
   file(ARCHIVE_EXTRACT INPUT "${_mpg123_tgz}" DESTINATION "${ANDROID_DEPS_DIR}/mpg123-src"
     PATTERNS "mpg123-${_mpg123_version}/*")
   # mpg123 has an autotools build. Its CMake build is unofficial, so run configure with the NDK
   # compilers, as platform/web/scripts/container-build.sh does for the browser build.
+  # The target triplet of configure, by ABI: a CMake string knows nothing about $(uname -m), that text
+  # reaches configure as it is, configure runs it as shell and passes three words to config.sub, which
+  # answers "too many arguments" and stops the configure. The NDK spells the same triplets for clang.
   set(_mpg123_arch "arm64")
+  set(_mpg123_host "aarch64-linux-android")
+  set(_mpg123_build "x86_64-pc-linux-gnu")
   if(ANDROID_ABI STREQUAL "armeabi-v7a")
     set(_mpg123_arch "arm")
+    set(_mpg123_host "armv7a-linux-androideabi")
   elseif(ANDROID_ABI STREQUAL "x86_64")
     set(_mpg123_arch "x86-64")
+    set(_mpg123_host "x86_64-linux-android")
   elseif(ANDROID_ABI STREQUAL "x86")
     set(_mpg123_arch "x86")
+    set(_mpg123_host "i686-linux-android")
   endif()
   execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env
@@ -202,7 +209,7 @@ if(NOT EXISTS "${_mpg123_stamp}")
       "CFLAGS=-O2 -fPIC --sysroot=${CMAKE_SYSROOT}"
       "LDFLAGS=--sysroot=${CMAKE_SYSROOT}"
       "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}/configure"
-      "--host=$(uname -m)-linux-android" "--with-cpu=${_mpg123_arch}"
+      "--host=${_mpg123_host}" "--build=${_mpg123_build}" "--with-cpu=${_mpg123_arch}"
       --disable-shared --enable-static --disable-components --enable-libmpg123
       "--prefix=${_mpg123_prefix}"
     WORKING_DIRECTORY "${ANDROID_DEPS_DIR}/mpg123-src/mpg123-${_mpg123_version}"
