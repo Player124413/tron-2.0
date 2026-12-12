@@ -22,6 +22,20 @@
         android:hardwareAccelerated="true"
         android:largeHeap="true">
 
+        <!-- The icon opens the launcher: it holds the data of the game when the package has none of
+             its own, and then starts the game. A package with the data in its assets starts straight
+             into the game, because the launcher only confirms that the files are there. -->
+        <activity
+            android:name="org.tron2.android.LauncherActivity"
+            android:label="@string/app_name"
+            android:configChanges="orientation|screenSize|keyboardHidden|density"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name="org.tron2.android.TronActivity"
             android:label="@string/app_name"
@@ -30,12 +44,7 @@
             android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale"
             android:screenOrientation="sensorLandscape"
             android:preferMinimalPostProcessing="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="false" />
     </application>
 
 </manifest>

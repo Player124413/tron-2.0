@@ -1,32 +1,29 @@
 package org.tron2.android;
 
-import android.content.res.AssetManager;
+import android.content.Intent;
+import android.os.Bundle;
 import android.util.Log;
 
 import org.libsdl.app.SDLActivity;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The activity of Tron 2.0: SDLActivity, with the game data staged out of the APK.
+ * The game: SDLActivity, with the engine started in the folder that holds the data.
  *
  * The engine opens its files with relative names (engine.rez, game.rez, Movies/DisnLogo.bik, ...) and
- * also writes next to them (saves, profiles, the cache). The APK is read only, so the assets are
- * copied into the internal files folder of the app before the engine starts. SDL_AndroidGetInternalStoragePath
- * gives that folder to the engine, which starts there.
+ * also writes next to them (saves, profiles, the cache). The package is read only, so the data lives in
+ * the internal files folder of the app, which is the working folder of the engine:
+ * SDL_AndroidGetInternalStoragePath returns it.
  *
- * The copy happens once per version of the package, on a marker file. The data can be a gigabyte, so
- * it is done before the first frame, with the system showing the splash of the app.
+ * The data comes from the assets of the package (build.sh with TRON_GAME_DIR) or from the phone
+ * (LauncherActivity, which copies the folder that the player picks). Without it the engine exits
+ * before its first frame, so this activity shows the launcher instead of starting it.
  */
 public class TronActivity extends SDLActivity {
     private static final String TAG = "Tron2";
-    private static final String STAGE_MARKER = ".assets-staged";
 
     @Override
     protected String getMainSharedObject() {
@@ -45,7 +42,7 @@ public class TronActivity extends SDLActivity {
      * on the splash screen.
      *
      * The archives are relative names, and the engine opens them in the internal files folder that
-     * stageAssets filled.
+     * GameData filled.
      */
     @Override
     protected String[] getArguments() {
@@ -58,21 +55,34 @@ public class TronActivity extends SDLActivity {
         };
     }
 
-    // Set when the data could not be staged. SDL starts its native thread from onResume, so onResume
-    // holds it back and shows the reason instead of letting the engine exit on a splash screen.
+    // Set when the engine cannot start. SDL creates its native thread in onResume, so onResume holds
+    // it back and shows the reason instead of letting the engine exit on a splash screen.
     private String mStartupError;
 
     @Override
-    protected void onCreate(android.os.Bundle savedInstanceState) {
-        // The assets go to the internal files folder of the app, which is the working folder of the
-        // engine: SDL_AndroidGetInternalStoragePath returns it.
-        File filesDir = getFilesDir();
+    protected void onCreate(Bundle savedInstanceState) {
+        File dir = GameData.folder(this);
+
+        // The data that the build put into the package, if any. A package built without it has none.
         try {
-            stageAssets(filesDir);
+            GameData.stageFromAssets(this, dir);
         } catch (IOException e) {
-            Log.e(TAG, "Cannot stage the game data into " + filesDir, e);
-            mStartupError = "Cannot prepare the game data in " + filesDir + ": " + e.getMessage();
+            Log.e(TAG, "Cannot stage the game data into " + dir, e);
+            mStartupError = "Cannot prepare the game data in " + dir + ": " + e.getMessage();
         }
+
+        if (mStartupError == null) {
+            List<String> missing = GameData.missing(dir);
+            if (!missing.isEmpty()) {
+                // No data: no reason to start the engine, which would exit before its first frame. The
+                // launcher copies the files and comes back here.
+                Log.i(TAG, "No game data yet: " + missing + ", asking the launcher");
+                startActivity(new Intent(this, LauncherActivity.class));
+                finish();
+                return;
+            }
+        }
+
         super.onCreate(savedInstanceState);
     }
 
@@ -80,7 +90,7 @@ public class TronActivity extends SDLActivity {
     protected void onResume() {
         if (mStartupError != null) {
             // No super.onResume(): without it SDL never creates its thread, and the engine never runs
-            // with an empty resource list, which is an exit that the system reports as a crash.
+            // with an incomplete set of archives, which is an exit that the system reports as a crash.
             final String message = mStartupError;
             mStartupError = null;
             showStartupError(message);
@@ -106,100 +116,5 @@ public class TronActivity extends SDLActivity {
                         .show();
             }
         });
-    }
-
-    // The archives the client asks for at startup, and the ones that a package built with
-    // TRON_NO_RETAIL=1 does not have.
-    private static final String[] REQUIRED_REZ = {
-            "GameDLL.rez", "Gamep3.rez", "Gamep4.rez", "gamep5.rez", "gamep6.rez"};
-
-    private void stageAssets(File filesDir) throws IOException {
-        File marker = new File(filesDir, STAGE_MARKER);
-        if (marker.exists() && missingArchives(filesDir).isEmpty()) {
-            Log.i(TAG, "Game data already in " + filesDir);
-            return;
-        }
-        if (marker.exists()) {
-            // A package without the data wrote the marker as well, so the copy has to be redone once
-            // the package has the archives.
-            Log.w(TAG, "The marker is there but the archives are not, staging again");
-            marker.delete();
-        }
-
-        AssetManager assets = getAssets();
-        // The build stages the retail data and the configuration as top level entries of assets/:
-        // the archives (engine.rez, ...), Movies/, Profiles/ and autoexec.cfg.
-        List<String> roots = new ArrayList<String>();
-        String[] top = assets.list("");
-        if (top != null) {
-            for (String name : top) {
-                roots.add(name);
-            }
-        }
-        Log.i(TAG, "Staging " + roots.size() + " entries of the package into " + filesDir);
-        for (String root : roots) {
-            copy(assets, root, filesDir);
-        }
-
-        // A package built with TRON_NO_RETAIL=1 holds the engine only, and the client needs these
-        // archives before the first frame: say so instead of ending in a native exit.
-        List<String> missing = missingArchives(filesDir);
-        if (!missing.isEmpty()) {
-            throw new IOException("this package has no game data (missing " + missing
-                    + "). Build it with TRON_GAME_DIR pointing at the retail folder.");
-        }
-        if (!marker.createNewFile()) {
-            Log.w(TAG, "The staging marker " + marker + " exists after the copy");
-        }
-    }
-
-    private static List<String> missingArchives(File filesDir) {
-        List<String> missing = new ArrayList<String>();
-        for (String name : REQUIRED_REZ) {
-            if (!new File(filesDir, name).isFile()) {
-                missing.add(name);
-            }
-        }
-        return missing;
-    }
-
-    // Copy one asset tree. AssetManager has no walk of its own: list() of a folder gives its entries,
-    // and list() of a file gives an empty array. A folder of the package always has at least one entry
-    // (the build makes no empty folders), so an empty list means a file.
-    private void copy(AssetManager assets, String path, File destDir) throws IOException {
-        String[] children = assets.list(path);
-        if (children != null && children.length > 0) {
-            File dir = new File(destDir, path);
-            if (!dir.isDirectory() && !dir.mkdirs()) {
-                throw new IOException("Cannot make " + dir);
-            }
-            for (String child : children) {
-                copy(assets, path + "/" + child, destDir);
-            }
-            return;
-        }
-        copyFile(assets, path, new File(destDir, path));
-    }
-
-    private void copyFile(AssetManager assets, String path, File out) throws IOException {
-        File parent = out.getParentFile();
-        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
-            throw new IOException("Cannot make " + parent);
-        }
-        InputStream in = assets.open(path);
-        OutputStream os = new FileOutputStream(out);
-        try {
-            byte[] buffer = new byte[1 << 16];
-            int n;
-            while ((n = in.read(buffer)) > 0) {
-                os.write(buffer, 0, n);
-            }
-        } finally {
-            try {
-                in.close();
-            } finally {
-                os.close();
-            }
-        }
     }
 }
