@@ -29,7 +29,10 @@ ABI="${TRON_ANDROID_ABI:-arm64-v8a}"
 GAME_DIR="${TRON_GAME_DIR:-/game}"
 ASSETS="${TRON_ANDROID_ASSETS:-$ANDROID/app/src/main/assets}"
 JNILIBS="${TRON_ANDROID_JNILIBS:-$ANDROID/app/src/main/jniLibs}"
-NATIVE="$ANDROID/app/.cxx" # gradle's native build folder (the CMake tree of every ABI is under it)
+# Where gradle puts the libraries of the CMake build. The CMake trees of the ABIs are under .cxx, but the
+# shared objects land in intermediates/cxx/<Config>/<hash>/obj/<abi>/, whose hash belongs to the plugin
+# and changes with its version: both roots are searched, and the ABI in the path is the only fixed part.
+NATIVE_ROOTS="$ANDROID/app/.cxx $ANDROID/app/build/intermediates/cxx"
 VERSION="${TRON_ANDROID_VERSION:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo 0)}"
 
 usage() {
@@ -97,12 +100,16 @@ stage_modules() {
   # of the plugin, so they are found by name; the build of one ABI is one tree, and there is no second
   # copy of them in it.
   local libs="libmain.so libCShell.so libCRes.so libObject.so libClientFx.so"
-  local found
-  found=$(find "$NATIVE" -type f \( -name libmain.so -o -name libCShell.so -o -name libCRes.so \
-                                  -o -name libObject.so -o -name libClientFx.so \) \
-                -path "*$ABI*" -print 2>/dev/null || true)
+  local found=""
+  for root in $NATIVE_ROOTS; do
+    [ -d "$root" ] || continue
+    found=$(find "$root" -type f \( -name libmain.so -o -name libCShell.so -o -name libCRes.so \
+                                    -o -name libObject.so -o -name libClientFx.so \) \
+                  -path "*$ABI*" -print 2>/dev/null || true)
+    [ -n "$found" ] && break
+  done
   if [ -z "$found" ]; then
-    echo "No native libraries for $ABI under $NATIVE" >&2
+    echo "No native libraries for $ABI under: $NATIVE_ROOTS" >&2
     echo "Run without --no-native first (gradle builds the native part)." >&2
     exit 1
   fi
