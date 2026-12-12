@@ -178,6 +178,17 @@ extern LTBOOL g_bHWTnLDisabled;
 // CClientMgr functions.
 // ----------------------------------------------------------------------- //
 
+#ifdef __ANDROID__
+extern "C" bool lt_android_render_size(SDL_Window*, int*, int*);
+bool lt_android_prepare_render_mode(RMode *mode)
+{
+    int w = 0, h = 0;
+    if (!lt_android_render_size(g_ClientGlob.m_window, &w, &h)) return false;
+    mode->m_Width = w; mode->m_Height = h;
+    return true;
+}
+#endif
+
 void _GetRModeFromConsoleVariables(RMode *pMode)
 {
     LTCommandVar *pVar;
@@ -186,6 +197,9 @@ void _GetRModeFromConsoleVariables(RMode *pMode)
     memset((void*)pMode, 0, sizeof(*pMode));
     pMode->m_Width = g_ScreenWidth;
     pMode->m_Height = g_ScreenHeight;
+#ifdef __ANDROID__
+    lt_android_prepare_render_mode(pMode);
+#endif
     pMode->m_BitDepth = g_CV_BitDepth;
 	pMode->m_bHWTnL = !g_bHWTnLDisabled;
 

@@ -274,6 +274,12 @@ add_subdirectory(game/client)	# ClientShellDLL
 add_subdirectory(game/server)		# ObjectDLL
 add_subdirectory(game/res/server)		# ServerRes
 
+if(ANDROID AND BUILD_ENGINE)
+    # Like the web build, keep the entire generated CRes table in the engine.
+    # CMake 3.22 (Android's pinned version) predates LINK_LIBRARY:WHOLE_ARCHIVE.
+    target_link_libraries(EXE_Lithtech "-Wl,--whole-archive" TRON_ClientRes "-Wl,--no-whole-archive")
+endif()
+
 if(NOT WIN32 AND NOT APPLE AND NOT EMSCRIPTEN AND NOT ANDROID)
 add_subdirectory(tests/RegMgr)
 add_subdirectory(tests/CShell)

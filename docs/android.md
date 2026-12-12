@@ -102,9 +102,8 @@ that the packager takes as the native libraries:
 | File | What it is |
 |---|---|
 | `libSDL2.so` | The activity's library. `SDLActivity` loads it before the engine, and the engine links it. |
-| `libmain.so` | The engine. `SDLActivity` loads it and calls the `SDL_main` in it. |
+| `libmain.so` | The engine and the web build’s embedded client resource table. `SDLActivity` loads it and calls `SDL_main`. |
 | `libCShell.so` | The client shell. The engine loads it at start. |
-| `libCRes.so` | The resources of the client (the string table of the menus). |
 | `libObject.so` | The game code: the objects, the AI and the weapons. |
 | `libClientFx.so` | The ClientFX effects of the game code. |
 
@@ -250,3 +249,17 @@ run can be read through `gh api .../check-runs/<job>/annotations` without the jo
 sandbox cannot reach. Two of the runs of this branch ended in a 429 of Maven Central and one in an
 `apt-get update` of the image that answered 100; the tool step now installs only what the image lacks
 and retries, and a download failure of gradle stays a matter of the network.
+
+### Shared web code and wide displays
+
+Android and web compile the same `game/` code and core engine. Android keeps its native
+SAF launcher, touch input, FFmpeg, SDL/OpenAL, and OpenGL ES backend rather than browser
+JavaScript and WebAssembly-specific code. As in the web build, the client resource table is
+linked into the engine; the Android log records `LTRES` if it is available.
+
+The game requests an immersive landscape window and chooses a render buffer matching the
+display aspect, including 21:9. Its height is capped at 720 pixels to avoid overflowing
+legacy 8-bit UI font sizes; GLES scales the picture to the screen. The existing game camera
+computes horizontal FOV from the aspect ratio and menus retain their centered 4:3 layout.
+Movies retain their original aspect instead of being stretched. Device-specific cutouts,
+resizing and all screens still require on-device verification.

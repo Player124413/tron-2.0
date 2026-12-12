@@ -610,6 +610,12 @@ void lt_ApplyWindowMode(SDL_Window* pWindow)
 {
 	if (!pWindow)
 		return;
+#ifdef __ANDROID__
+    // Desktop profile settings must not re-enable Android's system bars.
+    if (!(SDL_GetWindowFlags(pWindow) & SDL_WINDOW_FULLSCREEN_DESKTOP))
+        SDL_SetWindowFullscreen(pWindow, SDL_WINDOW_FULLSCREEN_DESKTOP);
+    return;
+#endif
 	g_nWindowModeRetries = 0;
 	Uint32 nFlags = 0;
 	if (!g_CV_Windowed)
@@ -710,6 +716,9 @@ LTRESULT r_InitRender(RMode *pMode, const char* window_name)
 	window = (SDL_Window*)dsi_GetSDL2Window();
 #endif
 #ifndef __EMSCRIPTEN__
+#ifdef __ANDROID__
+    flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+#endif
 	SDL_DestroyWindow(window);
 #if defined(USE_DXVK) && defined(__APPLE__)
 	// Borderless fullscreen covers the screen in the current Space, as on other systems.

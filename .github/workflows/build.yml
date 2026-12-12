@@ -101,6 +101,9 @@ jobs:
         run: |
           c++ -std=c++17 -Wall -Wextra -Werror tests/android/touch_layout.cpp -o /tmp/tron-touch-test
           /tmp/tron-touch-test
+          c++ -std=c++17 -Wall -Wextra -Werror tests/android/display_mode.cpp -o /tmp/tron-display-test
+          /tmp/tron-display-test
+          tests/android/test-resource-table.sh
       - run: ccache -z || true
       - name: Build and package, then the retail and path checks
         env:

@@ -8,7 +8,8 @@ static std::vector<SDL_Event> events;
 int32_t g_CV_CursorCenter=0;
 extern "C" int SDL_PushEvent(SDL_Event *e) { events.push_back(*e); return 1; }
 extern "C" SDL_Keycode SDL_GetKeyFromScancode(SDL_Scancode s) { return s == SDL_SCANCODE_ESCAPE ? SDLK_ESCAPE : SDLK_UNKNOWN; }
-extern "C" void SDL_GetWindowSize(SDL_Window*, int *w, int *h) { *w=1800; *h=1000; }
+static int windowWidth=1800, windowHeight=1000;
+extern "C" void SDL_GetWindowSize(SDL_Window*, int *w, int *h) { *w=windowWidth; *h=windowHeight; }
 extern "C" SDL_bool SDL_SetHint(const char*, const char*) { return SDL_TRUE; }
 extern "C" void lt_android_touch_update(SDL_Window*);
 extern "C" void lt_android_touch_event(const SDL_Event*);
@@ -52,5 +53,17 @@ int main() {
     for (auto &v:actions) v=0;
     lt_android_touch_actions(actions);
     check(!actions[COMMAND_ID_FIRING],"focus loss releases actions");
+    // The same joystick and right-hand controls must remain round at 21:9.
+    windowWidth=2520; windowHeight=1080;
+    lt_android_touch_update(reinterpret_cast<SDL_Window*>(1));
+    constexpr float aspect = 2520.f/1080.f;
+    finger(SDL_FINGERDOWN,6,.24f/aspect,.73f);
+    finger(SDL_FINGERMOTION,6,.24f/aspect,.60f);
+    finger(SDL_FINGERDOWN,7,(aspect-.18f)/aspect,.66f);
+    for (auto &v:actions) v=0;
+    lt_android_touch_actions(actions);
+    check(actions[COMMAND_ID_FORWARD] && actions[COMMAND_ID_FIRING],"21:9 stick and fire");
+    finger(SDL_FINGERUP,6,.24f/aspect,.60f);
+    finger(SDL_FINGERUP,7,(aspect-.18f)/aspect,.66f);
     printf("touch integration: OK\n");
 }

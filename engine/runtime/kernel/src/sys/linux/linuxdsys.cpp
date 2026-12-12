@@ -2,6 +2,10 @@
 // This module implements all the dsi_interface functions.
 
 #include <cstdarg>
+#if defined(__ANDROID__)
+#include <dlfcn.h>
+extern "C" bool lt_android_render_size(struct SDL_Window*, int*, int*);
+#endif
 #ifdef __EMSCRIPTEN__
 #include <dlfcn.h>
 #include <emscripten.h>
@@ -317,16 +321,7 @@ LTRESULT dsi_GetRenderMode(RMode *pMode)
     pMode->m_InternalName[0] = 0;
     pMode->m_bHWTnL = true;
     pMode->m_pNext = nullptr;
-#ifdef __ANDROID__
-    // The phone has no window modes to pick from: the render mode is the screen, and the picture fills
-    // it. The client shell asks for this mode, and the GL ES shim scales the back buffer to the window.
-    SDL_DisplayMode mode;
-    if (g_ClientGlob.m_window != nullptr && SDL_GetWindowDisplayMode(g_ClientGlob.m_window, &mode) == 0 && mode.w > 0 && mode.h > 0)
-    {
-        pMode->m_Width = mode.w;
-        pMode->m_Height = mode.h;
-    }
-#endif
+
     return LT_OK;
 }
 
@@ -345,18 +340,11 @@ LTRESULT dsi_SetRenderMode(RMode *pMode, const char *pName)
     char message[256];
 
 #ifdef __ANDROID__
-    // A phone has no window modes: the window is the screen, and the shim scales the back buffer to
-    // it with its aspect. Take the mode of the screen, so the game draws at the resolution of the
-    // display instead of the 640x480 of the console variable defaults.
-    RMode screenMode;
-    if (dsi_GetRenderMode(&screenMode) == LT_OK)
-    {
-        RMode requested = *pMode;
-        pMode->m_Width = screenMode.m_Width;
-        pMode->m_Height = screenMode.m_Height;
-        if (requested.m_Width != pMode->m_Width || requested.m_Height != pMode->m_Height)
-            dsi_PrintToConsole("Android: the display is %dx%d. The game draws at that size; ScreenWidth "
-                "and ScreenHeight only change the picture inside it.", pMode->m_Width, pMode->m_Height);
+    // Preserve the phone aspect instead of a saved desktop 4:3 profile mode.
+    int width = 0, height = 0;
+    if (lt_android_render_size(g_ClientGlob.m_window, &width, &height)) {
+        pMode->m_Width = width;
+        pMode->m_Height = height;
     }
 #endif
 
@@ -462,9 +450,23 @@ LTRESULT dsi_InitClientShellDE()
         RETURN_ERROR_PARAM(1, InitClientShellDE, LT_INVALIDSHELLDLL, clientlib);
 	}
 
-#ifdef __EMSCRIPTEN__
-    // The browser build links CRes into the engine. dlsym on the engine handle finds LoadString.
-    g_pClientMgr->m_hClientResourceModule = bm_CreateHandleBinding("", dlopen(nullptr, RTLD_NOW));
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+    // Both ports embed the web CRes table in the engine. On Android the engine
+    // is a dlopened library, not the executable; its own handle is required.
+#ifdef __ANDROID__
+    void *resourceHandle = dlopen("libmain.so", RTLD_NOW);
+    if (!resourceHandle || !dlsym(resourceHandle, "LoadString")) {
+        const char *error = dlerror();
+        fprintf(stderr, "LTSTART failed: embedded client string table: %s\n", error ? error : "missing symbol");
+        if (resourceHandle) dlclose(resourceHandle);
+        g_pClientMgr->SetupError(LT_INVALIDSHELLDLL, "embedded client resources");
+        return LT_INVALIDSHELLDLL;
+    }
+    fprintf(stderr, "LTRES: embedded web resource table loaded\n");
+#else
+    void *resourceHandle = dlopen(nullptr, RTLD_NOW);
+#endif
+    g_pClientMgr->m_hClientResourceModule = bm_CreateHandleBinding("", resourceHandle);
     if (instance_handle_client != nullptr) {
         instance_handle_client->SetInstanceHandle(g_pClientMgr->m_hShellModule);
     }

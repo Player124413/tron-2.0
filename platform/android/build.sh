@@ -19,7 +19,7 @@
 # The engine, SDL2 and the game modules are built by gradle through CMake: the top-level CMakeLists.txt of
 # the repository, whose ANDROID branch builds SDL2, OpenAL Soft and mpg123 through
 # platform/android/cmake/android-deps.cmake. The engine is libmain.so, SDLActivity loads it, and the
-# modules are libCShell.so, libCRes.so, libObject.so and libClientFx.so. The packager takes the native
+# modules are libCShell.so, libObject.so and libClientFx.so. CRes is embedded in libmain.so. The packager takes the native
 # libraries from jniLibs, so this script copies them there: everything that the package needs at run time
 # and that CMake builds outside the app target (SDL2, the modules) has to be there.
 set -euo pipefail
@@ -99,11 +99,11 @@ stage_modules() {
   # The libraries that CMake wrote for the ABI. The layout of app/.cxx has changed between the versions
   # of the plugin, so they are found by name; the build of one ABI is one tree, and there is no second
   # copy of them in it.
-  local libs="libmain.so libCShell.so libCRes.so libObject.so libClientFx.so"
+  local libs="libmain.so libCShell.so libObject.so libClientFx.so"
   local found=""
   for root in $NATIVE_ROOTS; do
     [ -d "$root" ] || continue
-    found=$(find "$root" -type f \( -name libmain.so -o -name libCShell.so -o -name libCRes.so \
+    found=$(find "$root" -type f \( -name libmain.so -o -name libCShell.so \
                                     -o -name libObject.so -o -name libClientFx.so \) \
                   -path "*$ABI*" -print 2>/dev/null || true)
     [ -n "$found" ] && break
@@ -126,6 +126,12 @@ stage_modules() {
     cp "$src" "$JNILIBS/$ABI/$lib"
     echo "  $lib"
   done
+  # Fail the build rather than shipping a package whose embedded web string table
+  # cannot be found by CShell through dlsym.
+  if ! readelf --dyn-syms --wide "$JNILIBS/$ABI/libmain.so" | grep -E '[[:space:]]LoadString$' >/dev/null; then
+    echo "Missing exported embedded client resource table in libmain.so" >&2
+    exit 1
+  fi
   # SDL2 is the activity's library: SDLActivity loads it before the engine, and the engine links it.
   local deps="${ANDROID_DEPS_DIR:-$ANDROID/app/.deps}/$ABI/sdl2/lib/libSDL2.so"
   if [ ! -f "$deps" ]; then

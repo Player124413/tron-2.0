@@ -199,3 +199,19 @@ extern "C" void lt_android_engine_startup()
     // The touch zones: a phone has no keyboard, a mouse or a gamepad.
     lt_android_touch_init();
 }
+
+#include "display_mode.h"
+// Use the actual SDL surface after it exists, otherwise the current display mode.
+extern "C" bool lt_android_render_size(SDL_Window *window, int *width, int *height)
+{
+    int w = 0, h = 0;
+    if (window) SDL_GetWindowSize(window, &w, &h);
+    if (w <= 0 || h <= 0) {
+        SDL_DisplayMode mode{};
+        if (SDL_GetCurrentDisplayMode(0, &mode) == 0) { w = mode.w; h = mode.h; }
+    }
+    if (w <= 0 || h <= 0) return false;
+    if (!AndroidRenderSize(w, h, *width, *height)) return false;
+    fprintf(stderr, "LTDISPLAY: surface=%dx%d render=%dx%d\n", w, h, *width, *height);
+    return true;
+}

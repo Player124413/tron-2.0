@@ -18,8 +18,8 @@ endif(LINUX)
 
 list(APPEND exec_src ClientRes.rc)
 
-if(EMSCRIPTEN)
-  # The browser build links the string table into the engine (platform/web/cmake/main-module.cmake).
+if(EMSCRIPTEN OR ANDROID)
+  # Browser and Android embed the resource table in the engine.
   add_library(${PROJECT_NAME} STATIC ${exec_src})
 else()
   add_library(${PROJECT_NAME} SHARED ${exec_src})
