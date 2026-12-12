@@ -41,8 +41,16 @@ final class GameData {
      */
     static final String[] REQUIRED = {
             "engine.rez", "game.rez", "game2.rez", "sound.rez",
-            "GameDLL.rez", "Gamep3.rez", "Gamep4.rez", "gamep5.rez", "gamep6.rez",
-            "autoexec.cfg"};
+            "GameDLL.rez", "Gamep3.rez", "Gamep4.rez", "gamep5.rez", "gamep6.rez"};
+
+    /**
+     * The files that are copied when they are there, and are not a reason to say no.
+     *
+     * autoexec.cfg holds the settings, and the game writes one on the first change of a setting; a
+     * fresh retail folder need not have it. A missing config is not fatal (clientmgr.cpp runs the list
+     * of configs and goes on), so requiring it turned a working copy into "the data is missing".
+     */
+    private static final String[] OPTIONAL = {"autoexec.cfg"};
 
     /**
      * The name of a required file, whatever case it was written in, or null when the file is not one of
@@ -56,6 +64,11 @@ final class GameData {
      */
     private static String canonical(String name) {
         for (String wanted : REQUIRED) {
+            if (wanted.equalsIgnoreCase(name)) {
+                return wanted;
+            }
+        }
+        for (String wanted : OPTIONAL) {
             if (wanted.equalsIgnoreCase(name)) {
                 return wanted;
             }

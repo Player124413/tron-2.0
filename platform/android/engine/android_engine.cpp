@@ -14,6 +14,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -35,8 +36,59 @@ extern "C" void lt_android_touch_init();
 // The cache folder, for client_filemgr.cpp. Null until lt_android_engine_startup() runs.
 const char *g_pszAndroidCacheDir = nullptr;
 
+// The file that holds the output of the engine, for the launcher to send. The engine writes to stdout
+// and stderr, and on a phone those go to logcat, which an app cannot read back without a permission
+// that no store grants. Both descriptors point at this file instead, so the last line of a run that
+// ended in a native fault is still there on the next start.
+const char *g_pszAndroidLogFile = nullptr;
+
+static void LTAndroidRedirectOutput(const char *pDataFolder)
+{
+    // A crash leaves the file large and the interesting part is its end: keep one previous copy.
+    char acOld[600];
+    snprintf(acOld, sizeof(acOld), "%s/tron-log.old.txt", pDataFolder);
+    char acNew[600];
+    snprintf(acNew, sizeof(acNew), "%s/tron-log.txt", pDataFolder);
+
+    struct stat st = {};
+    if (stat(acNew, &st) == 0 && st.st_size > 8 * 1024 * 1024)
+    {
+        unlink(acOld);
+        rename(acNew, acOld);
+    }
+
+    int fd = open(acNew, O_WRONLY | O_CREAT | O_APPEND, 0600);
+    if (fd < 0)
+    {
+        char acMessage[600];
+        snprintf(acMessage, sizeof(acMessage), "Cannot open %s: %s", acNew, strerror(errno));
+        LTAndroidLog(ANDROID_LOG_WARN, acMessage);
+        return;
+    }
+    // The engine writes with printf, and its crash handler with write() on 2. Both land here.
+    fflush(stdout);
+    fflush(stderr);
+    dup2(fd, STDOUT_FILENO);
+    dup2(fd, STDERR_FILENO);
+    if (fd > STDERR_FILENO)
+    {
+        close(fd);
+    }
+    setvbuf(stdout, nullptr, _IOLBF, 0);
+
+    char acMessage[600];
+    snprintf(acMessage, sizeof(acMessage), "Output of the engine: %s", acNew);
+    LTAndroidLog(ANDROID_LOG_INFO, acMessage);
+
+    char acBanner[256];
+    snprintf(acBanner, sizeof(acBanner), "\n=== Tron 2.0 on Android: the engine starts ===\n");
+    fputs(acBanner, stderr);
+    fflush(stderr);
+}
+
 // Owns the string: a File object in Java, and a static buffer under the test builds.
 static char g_acCacheDir[512];
+static char g_acLogFile[600];
 
 static void LTAndroidLog(int nPriority, const char *pMessage)
 {
@@ -75,6 +127,16 @@ extern "C" void lt_android_engine_startup()
         LTAndroidLog(ANDROID_LOG_ERROR, "SDL gave no data folder: the engine starts where the process did");
     }
 
+    // The output of the engine, before anything else reads a file: this is the only trail that a
+    // native fault leaves on the device.
+    {
+        char acHere[512];
+        if (getcwd(acHere, sizeof(acHere)))
+        {
+            LTAndroidRedirectOutput(acHere);
+        }
+    }
+
     // The cache folder: an inner folder of the data folder, so it goes away with the app.
     char acCwd[512];
     if (getcwd(acCwd, sizeof(acCwd)))
@@ -87,6 +149,9 @@ extern "C" void lt_android_engine_startup()
             LTAndroidLog(ANDROID_LOG_WARN, acMessage);
         }
         g_pszAndroidCacheDir = g_acCacheDir;
+        g_pszAndroidLogFile = g_acCacheDir;
+        snprintf(g_acLogFile, sizeof(g_acLogFile), "%s/tron-log.txt", acCwd);
+        g_pszAndroidLogFile = g_acLogFile;
 
         char acMessage[600];
         snprintf(acMessage, sizeof(acMessage), "Engine files: %s, cache: %s", acCwd, g_acCacheDir);

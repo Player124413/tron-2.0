@@ -22,9 +22,10 @@
 #endif
 #ifndef __EMSCRIPTEN__
 #ifdef __ANDROID__
-// bionic has ucontext_t, and its arm64 flavour keeps the pc where the crash printer reads it, but
-// there is no execinfo.h: the symbols of a crash on the phone come from the unwinder of logcat.
+// bionic has ucontext_t, and its arm64 flavour keeps the pc where the crash printer reads it. There is
+// no execinfo.h in the NDK: the frames come from <unwind.h>, which the unwinder of the system provides.
 #include <ucontext.h>
+#include <unwind.h>
 #else
 #include <execinfo.h>
 #ifdef __APPLE__
@@ -376,6 +377,52 @@ static void EndAfterCrash(int sig)
     abort();
 }
 
+#if defined(__ANDROID__)
+namespace
+{
+struct StackWalk
+{
+    void **frames;
+    int count;
+    int max;
+};
+
+_Unwind_Reason_Code CollectFrame(_Unwind_Context *context, void *arg)
+{
+    StackWalk *walk = static_cast<StackWalk *>(arg);
+    if (walk->count >= walk->max)
+        return _URC_END_OF_STACK;
+    uintptr_t pc = _Unwind_GetIP(context);
+    if (pc != 0)
+    {
+        walk->frames[walk->count++] = reinterpret_cast<void *>(pc);
+    }
+    return _URC_NO_REASON;
+}
+
+// Async-signal-safe enough for a crash: no allocation, no printf of a float, one write per line.
+void AndroidDumpStack()
+{
+    void *frames[40];
+    StackWalk walk = {frames, 0, 40};
+    _Unwind_Backtrace(CollectFrame, &walk);
+    for (int i = 0; i < walk.count; i++)
+    {
+        Dl_info frame = {};
+        if (dladdr(frames[i], &frame) && frame.dli_fname)
+        {
+            fprintf(stderr, "  #%d %s+%#lx\n", i, frame.dli_fname,
+                    static_cast<unsigned long>(static_cast<char *>(frames[i]) - static_cast<char *>(frame.dli_fbase)));
+        }
+        else
+        {
+            fprintf(stderr, "  #%d %p\n", i, frames[i]);
+        }
+    }
+}
+}
+#endif
+
 // LT_DEBUG_CRASH=1 prints the faulting address and the stack of a fatal signal once.
 static void PrintCrash(int sig, siginfo_t *info, void *context)
 {
@@ -397,7 +444,12 @@ static void PrintCrash(int sig, siginfo_t *info, void *context)
     fprintf(stderr, "LTCRASH signal=%d addr=%p pc=%s+%#lx\n", sig, info->si_addr,
             where.dli_fname ? where.dli_fname : "?",
             static_cast<unsigned long>(static_cast<char *>(pc) - static_cast<char *>(where.dli_fbase)));
-#ifndef __ANDROID__
+#if defined(__ANDROID__)
+    // There is no backtrace_symbols in the NDK, but the unwinder of the system walks the frames, and
+    // dladdr names the library that holds each one. A crash report without the names is a number, and
+    // a number says nothing.
+    AndroidDumpStack();
+#else
     void *frames[64];
     backtrace_symbols_fd(frames, backtrace(frames, 64), 2);
 #endif
@@ -417,8 +469,13 @@ static void PrintCrash(int sig, siginfo_t *info, void *context)
 static void InstallCrashHandler()
 {
 #ifndef __EMSCRIPTEN__
+    // A phone has no terminal and no core file: a native fault there is a window that closes, and
+    // whoever holds the phone can say nothing more. The handler is on by default on Android and writes
+    // into the log file of the app, which the launcher sends.
+#if !defined(__ANDROID__)
     if (!getenv("LT_DEBUG_CRASH"))
         return;
+#endif
     struct sigaction action = {};
     action.sa_sigaction = PrintCrash;
     action.sa_flags = SA_SIGINFO | SA_RESETHAND;

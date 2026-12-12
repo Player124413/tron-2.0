@@ -39,6 +39,7 @@ public class LauncherActivity extends Activity {
     private ProgressBar mProgress;
     private Button mPick;
     private Button mStart;
+    private Button mShare;
     private final Handler mUi = new Handler(Looper.getMainLooper());
 
     @Override
@@ -52,6 +53,7 @@ public class LauncherActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refresh();
+        checkLastGameExit();
     }
 
     private void buildUi() {
@@ -134,6 +136,21 @@ public class LauncherActivity extends Activity {
         startParams.topMargin = dp(12);
         root.addView(mStart, startParams);
 
+        // The log is the only thing that tells a developer what a phone did: the button is on the first
+        // screen, in both states, and sends the report directly.
+        mShare = new Button(this);
+        mShare.setText("Share log");
+        mShare.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                shareLog();
+            }
+        });
+        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        shareParams.topMargin = dp(8);
+        root.addView(mShare, shareParams);
+
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.rgb(12, 16, 24));
         scroll.addView(root);
@@ -161,6 +178,27 @@ public class LauncherActivity extends Activity {
                 + GameData.describe(missing) + (hint == null ? "" : "\n\n" + hint));
         mPick.setVisibility(View.VISIBLE);
         mStart.setVisibility(View.GONE);
+    }
+
+    /**
+     * The game ended, and the way it ended says whether the player should worry.
+     *
+     * TronActivity starts the engine, which leaves no message of its own on a fault: the process dies
+     * and the screen goes back here. A run that stopped cleanly is the player leaving the game; a run
+     * whose log ends in a fault line is a crash, and the screen says so and points at Share log.
+     */
+    private void checkLastGameExit() {
+        File dir = GameData.folder(this);
+        File log = new File(dir, TronLog.ENGINE_LOG);
+        if (!log.isFile()) {
+            return;
+        }
+        String fault = TronLog.lastFault(log);
+        if (fault != null) {
+            setStatus("The game stopped with an error", fault
+                    + "\n\nSend the log: the button below writes it and opens the share sheet.");
+            mShare.setText("Share log (the game crashed)");
+        }
     }
 
     @Override
@@ -222,6 +260,17 @@ public class LauncherActivity extends Activity {
                 }
             }
         }, "TronImport").start();
+    }
+
+    private void shareLog() {
+        try {
+            TronLog.share(this);
+        } catch (IOException e) {
+            Log.e(TAG, "Cannot build the log", e);
+            setStatus("Cannot read the log", e.getMessage());
+        } catch (android.content.ActivityNotFoundException e) {
+            setStatus("No app to send the log with", "The log is written to " + getCacheDir());
+        }
     }
 
     private void setStatus(String status, String detail) {
