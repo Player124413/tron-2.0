@@ -39,3 +39,9 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       version: ci-${{ github.sha }}
+    # Never expose the signing key to pull-request code.
+    secrets:
+      ANDROID_SIGNING_KEYSTORE_BASE64: ${{ github.event_name == 'push' && secrets.ANDROID_SIGNING_KEYSTORE_BASE64 || '' }}
+      ANDROID_SIGNING_STORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_SIGNING_STORE_PASSWORD || '' }}
+      ANDROID_SIGNING_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.ANDROID_SIGNING_KEY_ALIAS || '' }}
+      ANDROID_SIGNING_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_SIGNING_KEY_PASSWORD || '' }}
