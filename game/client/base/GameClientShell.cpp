@@ -994,6 +994,12 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
     LTRESULT hResult = g_pLTClient->SetRenderMode(&rMode, GAME_NAME);
 	if (hResult != LT_OK)
 	{
+#ifdef __ANDROID__
+        // Avoid the desktop dialog after an unsuccessful renderer setup. SDL's
+        // window may already be gone; preserve the original reason in the log.
+        fprintf(stderr, "LTSTART failed: game renderer setup returned %u\n", (unsigned)hResult);
+        return LT_ERROR;
+#endif
 		// If an error occurred, try 640x480x32...
 		rMode.m_Width		= 640;
 		rMode.m_Height		= 480;

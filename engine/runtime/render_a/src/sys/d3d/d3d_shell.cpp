@@ -9,6 +9,10 @@
 #include "renderstruct.h"
 #include "rendererconsolevars.h"
 #include <algorithm>
+#ifdef __ANDROID__
+#include "../../../../../../platform/android/engine/render_mode.h"
+#include <cstdio>
+#endif
 
 CD3D_Shell g_D3DShell;						// The global D3D Shell...
 
@@ -134,6 +138,15 @@ bool CD3D_Shell::BuildDeviceList()
 			} 
 		}
 		}
+
+#ifdef __ANDROID__
+        // The GLES shim's enumerated desktop sizes are only presets, not a
+        // restriction on offscreen buffers. Register the actual requested mode
+        // before checking format and hardware capabilities below.
+        if (g_ScreenWidth > 0 && g_ScreenHeight > 0 &&
+            AndroidAddRenderMode(modes, (unsigned)g_ScreenWidth, (unsigned)g_ScreenHeight, DesktopMode.Format))
+            fprintf(stderr, "LTRENDER: added requested mode %ux%u\n", g_ScreenWidth, g_ScreenHeight);
+#endif
 
 #if defined(USE_DXVK) && !defined(LT_D3D9_GLES)
 		// The game draws into a window, so a render mode needs no display mode.

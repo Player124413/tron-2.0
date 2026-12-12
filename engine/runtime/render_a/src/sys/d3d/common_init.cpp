@@ -15,6 +15,9 @@
 #include "objectgroupmgr.h"
 #include "screenglowmgr.h"
 #include "rendererframestats.h"
+#ifdef __ANDROID__
+#include <cstdio>
+#endif
 
 // Shadow texture map related includes...
 #include "../shadows/d3dshadowtexture.h"
@@ -168,8 +171,13 @@ int d3d_Init(RenderStructInit *pInit)
 	if (!g_bInStandby) 
 	{
 		// Create the D3DShell (it'll enumerate all the hardware devices)...
-		if (!g_D3DShell.Create()) 
-			return RENDER_ERROR;
+		if (!g_D3DShell.Create())
+        {
+#ifdef __ANDROID__
+            fprintf(stderr, "LTRENDER failed: could not enumerate GLES devices or modes\n");
+#endif
+            return RENDER_ERROR;
+        }
 
 		// First try to find your favorite device. If you can't, pick a default one.
 		uint32 iAdapterID			  = 0;			// D3D's adapter counter number for this adapter...
@@ -182,6 +190,9 @@ int d3d_Init(RenderStructInit *pInit)
 
 		if (!pDeviceInfo) 
 		{	
+#ifdef __ANDROID__
+            fprintf(stderr, "LTRENDER failed: no usable GLES device\n");
+#endif
 			// Couldn't find any devices that make the cut - fail out
 			d3d_Term(true); 
 			AddDebugMessage(0, "Can't find any d3d devices to use!"); 
@@ -193,6 +204,10 @@ int d3d_Init(RenderStructInit *pInit)
 
 		if (!pModeInfo) 
 		{	
+#ifdef __ANDROID__
+            fprintf(stderr, "LTRENDER failed: requested mode %ux%u depth=%u hwtnl=%d not accepted\n",
+                    pInit->m_Mode.m_Width, pInit->m_Mode.m_Height, pInit->m_Mode.m_BitDepth, (int)pInit->m_Mode.m_bHWTnL);
+#endif
 			// Couldn't find any devices that make the cut - fail out
 			d3d_Term(true); 
 			AddDebugMessage(0, "Can't find an appropriate display mode!"); 
@@ -202,6 +217,9 @@ int d3d_Init(RenderStructInit *pInit)
 		// Create the Device...
 		if (!g_Device.CreateDevice(pAdapterInfo,pDeviceInfo,pModeInfo)) 
 		{
+#ifdef __ANDROID__
+            fprintf(stderr, "LTRENDER failed: GLES device creation %ux%u\n", pModeInfo->Width, pModeInfo->Height);
+#endif
 			d3d_Term(true); 
 			AddDebugMessage(0, "Couldn't create D3D Device!"); 
 			return RENDER_ERROR; 
@@ -255,11 +273,19 @@ int d3d_Init(RenderStructInit *pInit)
 		SetWindowPos(g_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE); 
 	}
 #endif
-	if (!d3d_PostInitializeDevice(pInit,!g_bInStandby)) 
-		return RENDER_ERROR;
+	if (!d3d_PostInitializeDevice(pInit,!g_bInStandby))
+    {
+#ifdef __ANDROID__
+        fprintf(stderr, "LTRENDER failed: post-initialization\n");
+#endif
+        return RENDER_ERROR;
+    }
 
 	if (!d3d_GetVisibleSet()->Init()) 
 	{
+#ifdef __ANDROID__
+        fprintf(stderr, "LTRENDER failed: visible set initialization\n");
+#endif
 		d3d_Term(true);
 		AddDebugMessage(0, "VisibleSet::Init failed (invalid object list size?).");
  

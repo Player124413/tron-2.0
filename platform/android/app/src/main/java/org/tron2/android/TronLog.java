@@ -171,45 +171,19 @@ final class TronLog {
     /**
      * Every line of the last fault of a run, or an empty list when the log ends without one.
      *
-     * A fault of the engine is one line; a fault of the Java side runs on over the frames of its stack,
-     * which start with two spaces. Only the last block is kept: a report is of the run that just ended.
+     * Renderer and startup failures are recorded even if no crash follows. A crash can carry stack
+     * frames starting with two spaces. Earlier runs are ignored once a newer engine banner appears.
      */
     static List<String> lastFaultLines(File log) {
-        List<String> block = new java.util.ArrayList<String>();
-        List<String> last = new java.util.ArrayList<String>();
-        BufferedReader reader = null;
-        try {
-            reader = new BufferedReader(new InputStreamReader(new FileInputStream(log), "UTF-8"));
-            String line = reader.readLine();
-            while (line != null) {
-                if (line.startsWith("LTCRASH ")) {
-                    last = new java.util.ArrayList<String>(block);
-                    block.clear();
-                    block.add(line);
-                } else if (!block.isEmpty() && line.startsWith("  ")) {
-                    block.add(line);
-                } else if (!block.isEmpty()) {
-                    last = new java.util.ArrayList<String>(block);
-                    block.clear();
-                }
-                line = reader.readLine();
-            }
-            if (!block.isEmpty()) {
-                last = block;
-            }
+        TronFaults faults = new TronFaults();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(log), "UTF-8"))) {
+            String line;
+            while ((line = reader.readLine()) != null) faults.accept(line);
         } catch (IOException e) {
             Log.w(TAG, "Cannot read " + log + ": " + e.getMessage());
             return new java.util.ArrayList<String>();
-        } finally {
-            if (reader != null) {
-                try {
-                    reader.close();
-                } catch (IOException ignored) {
-                    // Nothing to do: the read is over either way.
-                }
-            }
         }
-        return last;
+        return faults.result();
     }
 
     /**

@@ -103,6 +103,10 @@ jobs:
           /tmp/tron-touch-test
           c++ -std=c++17 -Wall -Wextra -Werror tests/android/display_mode.cpp -o /tmp/tron-display-test
           /tmp/tron-display-test
+          c++ -std=c++17 -Wall -Wextra -Werror tests/android/render_mode.cpp -o /tmp/tron-render-mode-test
+          /tmp/tron-render-mode-test
+          javac -d /tmp/tron-fault-test platform/android/app/src/main/java/org/tron2/android/TronFaults.java tests/android/java/org/tron2/android/TronFaultsTest.java
+          java -cp /tmp/tron-fault-test org.tron2.android.TronFaultsTest
           tests/android/test-resource-table.sh
       - run: ccache -z || true
       - name: Build and package, then the retail and path checks

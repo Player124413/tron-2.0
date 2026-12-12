@@ -361,6 +361,15 @@ LTRESULT dsi_SetRenderMode(RMode *pMode, const char *pName)
 
     // Try to set the new mode.
     if (r_InitRender(pMode, pName) != LT_OK) {
+#ifdef __ANDROID__
+        // At first launch there is no old renderer to restore. Retrying a zero
+        // mode destroys/recreates the SDL window and obscures the real failure.
+        if (!currentMode.m_Width || !currentMode.m_Height) {
+            fprintf(stderr, "LTSTART failed: renderer initialization failed (%ux%u); see LTRENDER above\n",
+                    pMode->m_Width, pMode->m_Height);
+            RETURN_ERROR(0, SetRenderMode, LT_UNABLETORESTOREVIDEO);
+        }
+#endif
         // Ok, try to restore the old mode.
         if (r_InitRender(&currentMode, pName) != LT_OK) {
             //dsi_SetupMessage(message, sizeof(message)-1, LT_UNABLETORESTOREVIDEO, LTNULL);
