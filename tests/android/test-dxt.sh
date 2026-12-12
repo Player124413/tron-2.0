@@ -13,6 +13,6 @@ flags=()
 for dir in "${dirs[@]}"; do flags+=("-I$dir"); done
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
-c++ -std=c++17 -D_LINUX -D__LINUX -DNDEBUG "${flags[@]}" \
+c++ -std=c++17 ${TEST_CXXFLAGS:-} -D_LINUX -D__LINUX -DNDEBUG "${flags[@]}" \
   tests/android/dxt.cpp engine/runtime/shared/src/pixelformat.cpp -o "$out"
 "$out"

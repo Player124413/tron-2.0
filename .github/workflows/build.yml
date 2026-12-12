@@ -126,8 +126,10 @@ jobs:
             echo "::error title=gradle/native tail::$(tail -c 3000 "$RUNNER_TEMP/build.log" | tr '\n' '|' | tr -d '\r')"
           fi
           exit $status
-      - name: Test DXT software decoder
-        run: tests/android/test-dxt.sh
+      - name: Test Android texture loading and touch events
+        run: |
+          TEST_CXXFLAGS="-fsanitize=address -fno-omit-frame-pointer" tests/android/test-dxt.sh
+          tests/android/test-touch-integration.sh
       - name: Compiler cache statistics
         run: ccache -s || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

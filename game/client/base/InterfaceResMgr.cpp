@@ -321,9 +321,15 @@ LTBOOL CInterfaceResMgr::InitFonts()
 			if (!pFont)
 				g_pLTClient->CPrint("ERROR: cannot read the bitmap font %s, using %s", szTronFont, szFontName);
 		}
+#ifdef __ANDROID__
+        const bool bBitmapLoaded = pFont != LTNULL;
+#endif
 		if (!pFont)
 		pFont = CreateFont( szFontName, szFontFace, nPtSize );
 #ifdef __ANDROID__
+        fprintf(stderr, "LTFONT: index=%d source=%s height=%u texture=%s\n", i,
+                bBitmapLoaded ? "ffb" : "fallback", pFont ? (unsigned)pFont->GetCharTexHeight() : 0,
+                pFont && pFont->GetTexture() ? "present" : "missing");
         fprintf(stderr, "LTFONT: index=%d bitmap='%s' fallback='%s' face='%s' result=%s\n",
                 i, szTronFont, szFontName, szFontFace, pFont ? "ok" : "failed");
 #endif
@@ -365,6 +371,9 @@ void CInterfaceResMgr::ScreenDimsChanged()
 
 	// Subtractive (< 1.0)
 	m_fInvAspectRatio = (LTFLOAT)currentMode.m_Height / (LTFLOAT)currentMode.m_Width;
+#ifdef __ANDROID__
+    fprintf(stderr, "LTUI: mode=%ux%u scale=%.3f,%.3f\n", currentMode.m_Width, currentMode.m_Height, m_fXRatio, m_fYRatio);
+#endif
 }
 
 
@@ -711,6 +720,11 @@ CUIFont* CInterfaceResMgr::CreateTronBitmapFont(char const* pszFontFile)
 	HTEXTURE hTex = GetTexture(sTexture.c_str());
 	if (!hTex)
 		return LTNULL;
+#ifdef __ANDROID__
+    fprintf(stderr, "LTFONT: bitmap=%s atlas=%s dimensions=%ux%u charheight=%u glyphA=%u,%u,%u\n",
+            pszFontFile, sTexture.c_str(), nTexW, nTexH, nCharH,
+            ascii['A' - 0x20].w, ascii['A' - 0x20].x, ascii['A' - 0x20].y);
+#endif
 
 	std::vector<uint16> table(256 * 3, 0);
 	std::vector<uint8> map(256);

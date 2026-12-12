@@ -11,6 +11,9 @@
 //-------------------------------------------------------------------
 
 
+#ifdef __ANDROID__
+#include <cstdio>
+#endif
 #ifndef __CUIPOLYSTRING_IMPL_H__
 #include "cuipolystring_impl.h"
 #endif
@@ -583,6 +586,15 @@ CUI_RESULTTYPE	CUIPolyString_Impl::Render(int32 start, int32 end)
 	//no character so nothing to draw
 	if (!m_Length)  return CUIR_OK;
 	
+#ifdef __ANDROID__
+    static unsigned s_logged = 0;
+    if (s_logged < 16 && m_pChars && m_Length && m_pChars[0]) {
+        ++s_logged;
+        fprintf(stderr, "LTUI: draw text='%.60s' len=%d xy=%.1f,%.1f rect=%.1fx%.1f height=%u color=%08x texture=%s\n",
+                m_pChars, (int)m_Length, m_X, m_Y, m_Rect.width, m_Rect.height,
+                (unsigned)m_CharScreenHeight, (unsigned)m_pColors[0], m_pFont->GetTexture() ? "present" : "missing");
+    }
+#endif
 	// set up the render state
 	CUIRenderState::SetRenderState(m_pFont->GetTexture());
 	//this->SetRenderState(m_pFont->GetTexture());

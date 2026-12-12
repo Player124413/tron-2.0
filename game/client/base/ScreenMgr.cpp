@@ -190,7 +190,7 @@ void CScreenMgr::ExitScreens()
 
 void CScreenMgr::SwitchToScreen(CBaseScreen *pNewScreen)
 {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
 	fprintf(stderr, "screen: %s\n", GetScreenName((eScreenID)pNewScreen->GetScreenID()));
 #endif
 

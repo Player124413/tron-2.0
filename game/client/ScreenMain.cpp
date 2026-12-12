@@ -91,7 +91,14 @@ LTBOOL CScreenMain::Build()
 	char szTmp[1024];
 	FormatString(IDS_SINGLEPLAYER,szTmp,sizeof(szTmp));
 
-	AddTextItem(szTmp, CMD_SINGLE_PLAYER, IDS_HELP_SINGLEPLAYER);
+	CLTGUITextCtrl* pSinglePlayer = AddTextItem(szTmp, CMD_SINGLE_PLAYER, IDS_HELP_SINGLEPLAYER);
+#ifdef __ANDROID__
+    fprintf(stderr, "LTUI: main SinglePlayer='%s' control=%s size=%ux%u\n", szTmp,
+            pSinglePlayer ? "created" : "missing", pSinglePlayer ? (unsigned)pSinglePlayer->GetWidth() : 0,
+            pSinglePlayer ? (unsigned)pSinglePlayer->GetHeight() : 0);
+#else
+    (void)pSinglePlayer;
+#endif
 
 	m_pResume = AddTextItem(IDS_CONTINUE_GAME, CMD_CONTINUE_GAME, IDS_HELP_CONTINUE_GAME);
 	m_pResume->Enable(LTFALSE);

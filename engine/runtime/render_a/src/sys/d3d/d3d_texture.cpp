@@ -11,6 +11,7 @@
 #include "rendererframestats.h"
 #ifdef __ANDROID__
 #include <vector>
+#include "../../../../../../platform/android/engine/texture_convert.h"
 #endif
 
 
@@ -329,7 +330,20 @@ D3DFORMAT CTextureManager::QueryDDFormat1(BPPIdent BPP, uint32 iFlags)
 
 bool CTextureManager::ConvertTexDataToDD(uint8* pSrcData, PFormat* SrcFormat, uint32 SrcWidth, uint32 SrcHeight, uint8* pDstData, PFormat* DstFormat, BPPIdent eDstType, uint32 nDstFlags, uint32 DstWidth, uint32 DstHeight)
 {
-#ifndef _WINDOWS
+#if defined(__ANDROID__)
+    // dtx_Create calls this *before* GPU upload. Its source may be compressed even
+    // when the system-copy destination is ARGB, so a memcpy both corrupts pixels
+    // and reads beyond the DXT buffer.
+    const bool converted = AndroidConvertTexture(g_FormatMgr, pSrcData, *SrcFormat, SrcWidth, SrcHeight,
+                                                 pDstData, *DstFormat, DstWidth, DstHeight);
+    static unsigned s_textureConversionsLogged = 0;
+    if (!converted || (SrcFormat->IsCompressed() && s_textureConversionsLogged++ < 12)) {
+        fprintf(stderr, "LTTEX: system conversion src=%d %ux%u dst=%d %ux%u result=%s\n",
+                (int)SrcFormat->GetType(), SrcWidth, SrcHeight, (int)DstFormat->GetType(),
+                DstWidth, DstHeight, converted ? "ok" : "failed");
+    }
+    return converted;
+#elif !defined(_WINDOWS)
 	memcpy(pDstData, pSrcData, DstWidth * DstHeight * DstFormat->GetBytesPerPixel());
 	return true;
 #else
