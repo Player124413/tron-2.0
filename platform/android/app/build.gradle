@@ -62,27 +62,19 @@ android {
         }
     }
 
-    // Optional persistent signing key for locally controlled update-compatible builds.
-    // Never put the keystore or passwords into the repository.
-    def signingVars = ["TRON_ANDROID_KEYSTORE", "TRON_ANDROID_KEYSTORE_PASSWORD", "TRON_ANDROID_KEY_ALIAS", "TRON_ANDROID_KEY_PASSWORD"]
-    def providedSigning = signingVars.count { System.getenv(it) }
-    if (providedSigning != 0 && providedSigning != signingVars.size()) {
-        throw new GradleException("Set all TRON_ANDROID_KEYSTORE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD variables")
-    }
+    // This key is PUBLIC and intentionally committed for development updates.
+    // Anyone can sign an APK with it. Do not use it for a trusted production release.
     signingConfigs {
-        if (providedSigning == signingVars.size()) {
-            persistent {
-                storeFile file(System.getenv("TRON_ANDROID_KEYSTORE"))
-                storePassword System.getenv("TRON_ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("TRON_ANDROID_KEY_ALIAS")
-                keyPassword System.getenv("TRON_ANDROID_KEY_PASSWORD")
-            }
+        publicDevelopment {
+            storeFile file("../signing/public-development.p12")
+            storeType "PKCS12"
+            storePassword "android"
+            keyAlias "tron-public"
+            keyPassword "android"
         }
     }
     buildTypes {
-        debug {
-            if (providedSigning == signingVars.size()) signingConfig signingConfigs.persistent
-        }
+        debug { signingConfig signingConfigs.publicDevelopment }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

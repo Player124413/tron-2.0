@@ -12,19 +12,6 @@ on:
         description: The version in the archive names
         required: true
         type: string
-      require_stable_signing:
-        required: false
-        type: boolean
-        default: false
-    secrets:
-      ANDROID_SIGNING_KEYSTORE_BASE64:
-        required: false
-      ANDROID_SIGNING_STORE_PASSWORD:
-        required: false
-      ANDROID_SIGNING_KEY_ALIAS:
-        required: false
-      ANDROID_SIGNING_KEY_PASSWORD:
-        required: false
 
 permissions:
   contents: read
@@ -53,16 +40,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Test signing configuration
+      - name: Check public development signing certificate
         run: tests/android/test-ci-signing.sh
-      - name: Configure Android signing
-        env:
-          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
-          ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
-          ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
-          ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
-          REQUIRE_STABLE_SIGNING: ${{ inputs.require_stable_signing }}
-        run: platform/android/scripts/prepare-ci-signing.sh
       - name: Install the SDK tools
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
@@ -162,8 +141,10 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-certificate.txt"
           fingerprint=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-certificate.txt")
           [ -n "$fingerprint" ] || { echo '::error::Cannot read signing certificate fingerprint'; exit 1; }
-          echo "APK signing: $TRON_CI_SIGNING_KIND, certificate SHA-256: $fingerprint"
-          printf 'Signing mode: %s\nCertificate SHA-256: %s\n' "$TRON_CI_SIGNING_KIND" "$fingerprint" > dist/APK-SIGNING.txt
+          expected=$(cat platform/android/signing/certificate.sha256)
+          [ "$fingerprint" = "$expected" ] || { echo '::error::APK signing certificate does not match the public development key'; exit 1; }
+          echo "APK signing: PUBLIC development key; certificate SHA-256: $fingerprint"
+          printf 'PUBLIC development key — anyone can sign APKs with this key.\nCertificate SHA-256: %s\n' "$fingerprint" > dist/APK-SIGNING.txt
       - name: Preserve unstripped Android symbols
         run: |
           mkdir -p "$RUNNER_TEMP/android-symbols"
@@ -188,9 +169,6 @@ jobs:
         run: ccache -s || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: part-android-universal-${{ env.TRON_CI_SIGNING_KIND }}
+          name: part-android-universal-public-debug
           path: dist/
           retention-days: 7
-      - name: Remove temporary signing key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/tron-android-signing.keystore"
