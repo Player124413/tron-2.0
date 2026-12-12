@@ -81,6 +81,22 @@ final class TronLog {
             }
             sb.append('\n');
         }
+        // Keep font diagnostics in the shared text as well as in the attached full report.
+        File log = new File(dir, ENGINE_LOG);
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(log), "UTF-8"))) {
+            String line;
+            int count = 0;
+            while ((line = reader.readLine()) != null && count < 30) {
+                if (line.startsWith("LTFONT:")) {
+                    sb.append(line).append('\n');
+                    count++;
+                }
+            }
+            if (count > 0) sb.append('\n');
+        } catch (IOException ignored) {
+            // The engine may not have started yet.
+        }
         return sb.toString();
     }
 

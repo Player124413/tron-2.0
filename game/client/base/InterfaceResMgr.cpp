@@ -300,6 +300,9 @@ LTBOOL CInterfaceResMgr::InitFonts()
 		return (LTFALSE);
 
 	int nNumFonts = g_pLayoutMgr->GetNumFonts();
+#ifdef __ANDROID__
+    fprintf(stderr, "LTFONT: configured fonts=%d, language='%s'\n", nNumFonts, LoadTempString(IDS_GAME_LANGUAGE));
+#endif
 	char szFontName[_MAX_PATH];
 	char szFontFace[_MAX_PATH];
 	for (int i = 0; i < nNumFonts; i++)
@@ -320,6 +323,10 @@ LTBOOL CInterfaceResMgr::InitFonts()
 		}
 		if (!pFont)
 		pFont = CreateFont( szFontName, szFontFace, nPtSize );
+#ifdef __ANDROID__
+        fprintf(stderr, "LTFONT: index=%d bitmap='%s' fallback='%s' face='%s' result=%s\n",
+                i, szTronFont, szFontName, szFontFace, pFont ? "ok" : "failed");
+#endif
 		if (pFont)
 			m_FontArray.push_back(pFont);
 		else
@@ -641,6 +648,8 @@ namespace
 		if (nOffset + nCount * kFFBRecordSize > data.size())
 			return false;
 		glyphs.clear();
+		// pPrev points into this vector; growth must not invalidate it during the scan.
+		glyphs.reserve(nCount);
 		for (uint32 i = 0; i < nCount; ++i)
 		{
 			const uint8* p = &data[nOffset + i * kFFBRecordSize];

@@ -1,6 +1,11 @@
 package org.tron2.android;
 
 import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.view.View;
+import android.view.ViewGroup;
 import android.os.Bundle;
 import android.util.Log;
 
@@ -84,6 +89,56 @@ public class TronActivity extends SDLActivity {
         }
 
         super.onCreate(savedInstanceState);
+        if (mLayout != null) {
+            // This view only draws; SDL's surface below it receives every touch.
+            mLayout.addView(new ControlsView(), new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+    }
+
+    private static native boolean nativeShowControls();
+
+    private final class ControlsView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float[][] zones = {
+                {0.90f, 0.00f, 1.00f, 0.16f},
+                {0.00f, 0.40f, 0.15f, 0.70f}, {0.00f, 0.70f, 0.15f, 1.00f},
+                {0.15f, 0.70f, 0.30f, 1.00f}, {0.15f, 0.40f, 0.30f, 0.70f},
+                {0.78f, 0.55f, 1.00f, 0.78f}, {0.78f, 0.78f, 1.00f, 1.00f},
+                {0.56f, 0.78f, 0.78f, 1.00f}, {0.56f, 0.55f, 0.78f, 0.78f}
+        };
+        private final String[] labels = {"MENU", "↑", "↓", "←", "→", "FIRE", "JUMP", "USE", "RELOAD"};
+
+        ControlsView() {
+            super(TronActivity.this);
+            setClickable(false);
+            setFocusable(false);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (nativeShowControls()) {
+                float w = getWidth(), h = getHeight();
+                for (int i = 0; i < zones.length; ++i) {
+                    float[] z = zones[i];
+                    float left = z[0] * w + 4, top = z[1] * h + 4;
+                    float right = z[2] * w - 4, bottom = z[3] * h - 4;
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(Color.argb(85, 20, 105, 180));
+                    canvas.drawRoundRect(left, top, right, bottom, 14, 14, paint);
+                    paint.setColor(Color.argb(180, 150, 220, 255));
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(2);
+                    canvas.drawRoundRect(left, top, right, bottom, 14, 14, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setTextAlign(Paint.Align.CENTER);
+                    paint.setTextSize(Math.min((bottom - top) * 0.34f, 24 * getResources().getDisplayMetrics().scaledDensity));
+                    canvas.drawText(labels[i], (left + right) / 2,
+                            (top + bottom - paint.ascent() - paint.descent()) / 2, paint);
+                }
+            }
+            postInvalidateDelayed(250);
+        }
     }
 
     /**

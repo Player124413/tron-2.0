@@ -145,6 +145,8 @@ extern int32 g_CV_DrawDebugGeometry;
 #ifdef __ANDROID__
 // platform/android/engine/android_touch.cpp: the touch zones put their keys and motion into the queue.
 extern "C" void lt_android_touch_pump();
+extern "C" void lt_android_touch_event(const SDL_Event*);
+extern "C" void lt_android_touch_update(SDL_Window*);
 #endif
 
 #ifdef LITHTECH_ESD
@@ -1123,10 +1125,19 @@ LTRESULT CClientMgr::Update()
 #ifdef __ANDROID__
 	// platform/android/engine/android_touch.cpp: the keys and the motion of the touch zones of this
 	// frame, into the queue before it is read.
+	lt_android_touch_update(g_ClientGlob.m_window);
 	lt_android_touch_pump();
 #endif
 	while( SDL_PollEvent( &e ) != 0 )
 	{
+#ifdef __ANDROID__
+        if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP ||
+            e.type == SDL_WINDOWEVENT)
+        {
+            lt_android_touch_event(&e);
+            lt_android_touch_pump();
+        }
+#endif
 		if( e.type == SDL_QUIT )
 		{
 			return LT_FINISHED;
