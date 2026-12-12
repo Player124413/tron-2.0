@@ -10,7 +10,7 @@
 #   ANDROID_SDK_ROOT, ANDROID_NDK_VERSION     the SDK and the NDK (the build takes the one of sdkmanager)
 #   TRON_GAME_DIR                             the retail Tron 2.0 folder (default: /game). Its .rez files,
 #                                             Movies/, autoexec.cfg and Profiles/ go into the package.
-#   TRON_ANDROID_ABI                          the ABI (default: arm64-v8a)
+#   TRON_ANDROID_ABI                          comma-separated ABIs (default: arm64-v8a,armeabi-v7a)
 #   TRON_ANDROID_ASSETS, TRON_ANDROID_JNILIBS  where the staged data and modules go (gradle reads them)
 #   TRON_ANDROID_VERSION                      the version of the package (default: the commit)
 #   TRON_NO_RETAIL=1                          make a package without retail data (the engine starts and
@@ -25,7 +25,12 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ANDROID="$ROOT/platform/android"
-ABI="${TRON_ANDROID_ABI:-arm64-v8a}"
+ABIS="${TRON_ANDROID_ABI:-arm64-v8a,armeabi-v7a}"
+IFS=, read -r -a ABI_LIST <<< "$ABIS"
+[ ${#ABI_LIST[@]} -gt 0 ] || { echo "No Android ABIs" >&2; exit 1; }
+for abi in "${ABI_LIST[@]}"; do
+  case "$abi" in arm64-v8a|armeabi-v7a|x86|x86_64) ;; *) echo "Unsupported ABI: $abi" >&2; exit 1;; esac
+done
 GAME_DIR="${TRON_GAME_DIR:-/game}"
 ASSETS="${TRON_ANDROID_ASSETS:-$ANDROID/app/src/main/assets}"
 JNILIBS="${TRON_ANDROID_JNILIBS:-$ANDROID/app/src/main/jniLibs}"
@@ -113,7 +118,6 @@ stage_modules() {
     echo "Run without --no-native first (gradle builds the native part)." >&2
     exit 1
   fi
-  rm -rf "$JNILIBS"
   mkdir -p "$JNILIBS/$ABI"
   local lib
   for lib in $libs; do
@@ -157,15 +161,22 @@ export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
 if [ "$build" = 1 ]; then
   # The native part first: the modules come out of the CMake tree that gradle makes, and the package
   # takes them from jniLibs, so they are staged before the packaging run.
-  echo "gradle: the native build of $ABI"
-  ( cd "$ANDROID" && ./gradlew --no-daemon -PabiFilters="$ABI" buildCMakeDebug )
+  echo "gradle: the native build of $ABIS"
+  ( cd "$ANDROID" && ./gradlew --no-daemon -PabiFilters="$ABIS" buildCMakeDebug )
 fi
 
 stage_assets
-stage_modules
+rm -rf "$JNILIBS"
+for ABI in "${ABI_LIST[@]}"; do stage_modules; done
 
 echo "gradle: the package"
-( cd "$ANDROID" && ./gradlew --no-daemon -PabiFilters="$ABI" assembleDebug )
+( cd "$ANDROID" && ./gradlew --no-daemon -PabiFilters="$ABIS" assembleDebug )
+# Reject an APK missing a module for either ABI rather than distributing a broken package.
+for ABI in "${ABI_LIST[@]}"; do
+  for lib in libmain.so libCShell.so libObject.so libClientFx.so libSDL2.so libavformat.so libavcodec.so libavutil.so; do
+    unzip -Z1 "$ANDROID/app/build/outputs/apk/debug/app-debug.apk" "lib/$ABI/$lib" | grep -Fx "lib/$ABI/$lib" >/dev/null || { echo "Missing $ABI/$lib in APK" >&2; exit 1; }
+  done
+done
 
 # The APK: one per variant. assembleDebug puts it in app/build/outputs/apk/debug, and a build of an
 # earlier version can leave the same file there: the file name alone does not prove that the packaging

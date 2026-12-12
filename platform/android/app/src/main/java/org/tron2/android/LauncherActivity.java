@@ -127,6 +127,14 @@ public class LauncherActivity extends Activity {
         root.addView(mPick, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
+        android.widget.Switch touch = new android.widget.Switch(this);
+        touch.setText(tr("Enable touch controls", "Включить сенсорное управление")); touch.setTextColor(Color.WHITE);
+        final TouchConfig config=new TouchConfig(this); touch.setChecked(config.enabled());
+        touch.setOnCheckedChangeListener((view,checked)->config.setEnabled(checked));
+        touch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        touch.setPadding(dp(8),dp(10),dp(8),dp(10));
+        root.addView(touch, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
         mStart = new Button(this);
         mStart.setText(tr("Start the game", "Начать игру"));
         mStart.setOnClickListener(new View.OnClickListener() {
@@ -156,19 +164,14 @@ public class LauncherActivity extends Activity {
         shareParams.topMargin = dp(8);
         root.addView(mShare, shareParams);
 
-        android.widget.Switch touch = new android.widget.Switch(this);
-        touch.setText(tr("Touch controls", "Сенсорное управление")); touch.setTextColor(Color.WHITE);
-        final TouchConfig config=new TouchConfig(this); touch.setChecked(config.enabled());
-        touch.setOnCheckedChangeListener((view,checked)->config.setEnabled(checked));
-        root.addView(touch);
         Button edit=new Button(this); edit.setText(tr("Edit touch controls", "Настроить кнопки"));
         edit.setOnClickListener(v->startActivity(new Intent(this,TouchEditorActivity.class))); root.addView(edit);
         Button lang=new Button(this); lang.setText(tr("Language: English / Русский", "Язык: Русский / English"));
         lang.setOnClickListener(v->{ getSharedPreferences("launcher",MODE_PRIVATE).edit().putString("language",russian()?"en":"ru").apply(); recreate(); });
         root.addView(lang);
         TextView guide=new TextView(this); guide.setTextColor(Color.LTGRAY);
-        guide.setText(tr("Tap videos or SKIP to skip. Number buttons select dialogue choices. Drag buttons in the editor; select one to resize or hide it.",
-            "Нажмите на видео или SKIP для пропуска. Цифры выбирают ответ. В редакторе перетаскивайте кнопки и выбирайте их для изменения размера и видимости."));
+        guide.setText(tr("Tap the ••• button in game for choices and extra actions. Tap videos to skip. Drag, resize or hide buttons in the editor.",
+            "Нажмите ••• в игре для выбора ответов и дополнительных действий. Видео пропускается нажатием. Настраивайте кнопки в редакторе."));
         root.addView(guide);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.rgb(12, 16, 24));

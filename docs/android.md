@@ -266,7 +266,7 @@ resizing and all screens still require on-device verification.
 
 ### Touch controls
 
-In the launcher, **Touch controls** disables the entire touch translator (including menu taps), for use with a keyboard or controller. Re-enable it in the launcher. **Edit touch controls** opens a landscape editor: drag a circle to move it, select it to resize or hide it, use Reset to restore defaults, and Done to return. Hidden circles remain selectable in the editor. Numbers select decisions; SKIP sends Space for skippable in-engine cinematics. A tap on a full-screen movie also skips it. Some scenes are deliberately unskippable in the original game. The language switch changes launcher/editor text, not the game's retail resources.
+In the launcher, **Touch controls** disables in-game touch controls, for use with a keyboard or controller; menu taps still work. Re-enable it in the launcher. **Edit touch controls** opens a landscape editor: drag a circle to move it, select it to resize or hide it, use Reset to restore defaults, and Done to return. Hidden circles remain selectable in the editor. Numbers select decisions; SKIP sends Space for skippable in-engine cinematics. A tap on a full-screen movie also skips it. Some scenes are deliberately unskippable in the original game. The language switch changes launcher/editor text, not the game's retail resources.
 
 ### Updating and signing
 
@@ -275,3 +275,9 @@ Android updates retain the package's internal data only when the application ID 
 ### Experimental 32-bit ARM build
 
 `TRON_ANDROID_ABI=armeabi-v7a TRON_NO_RETAIL=1 platform/android/build.sh` requests a separate ARMv7 APK. ARMv7 still needs OpenGL ES 3.0 and Android 5.0 or later. A successful compile is not proof that it runs correctly on every 32-bit device; test with actual hardware and game data before distributing it as supported.
+
+### Compact controls and universal APK
+
+The default in-game view keeps movement, fire, jump, use, reload, pause, crouch, defend, next weapon and subroutines visible. Tap **•••** for choices 1–6, previous weapon, skip and other less frequent controls; tap it again to close. The same editor still moves, resizes and hides controls. With **Enable touch controls** off in the launcher, gameplay touch input and overlay are disabled, but touchscreen taps still work in game menus.
+
+The standard Android build now packages both `arm64-v8a` and `armeabi-v7a` into one APK and verifies all required native modules for each ABI. ARMv7 has compiled but still needs testing on a 32-bit device. The same signing-certificate requirement for updates described above remains in force.

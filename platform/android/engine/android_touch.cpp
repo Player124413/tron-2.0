@@ -16,7 +16,7 @@ namespace {
 using namespace TouchLayout;
 enum Kind { Menu, Stick, Look, Button, Pause, Skip };
 struct Control { float x,y,r; bool enabled; }; // x<0 is an offset from the right edge
-constexpr unsigned count=21;
+constexpr unsigned count=22;
 Control controls[count] = {
  { .24f,.73f,.20f,true }, {-.18f,.66f,.125f,true}, {-.43f,.80f,.095f,true},
  {-.43f,.55f,.095f,true}, {-.18f,.39f,.085f,true}, {-.14f,.16f,.10f,true},
@@ -25,7 +25,7 @@ Control controls[count] = {
  { .55f,.16f,.055f,true}, { .69f,.16f,.055f,true}, { .83f,.16f,.055f,true},
  { .97f,.16f,.055f,true}, {1.11f,.16f,.055f,true}, {1.25f,.16f,.055f,true},
  {-.42f,.18f,.075f,true}, {-.85f,.48f,.07f,true}, {-.64f,.40f,.07f,true},
- { .45f,.32f,.065f,true}
+ { .45f,.32f,.065f,true}, { .27f,.16f,.065f,true}
 };
 std::mutex configMutex;
 Control requested[count];
@@ -44,7 +44,9 @@ std::vector<Finger> fingers;
 std::vector<SDL_Event> pending;
 int width=0, height=0;
 unsigned held=0, latched=0;
-std::atomic<bool> show{false};
+std::atomic<bool> show{false}, expanded{false};
+// Primary controls remain visible; secondary actions open only on demand.
+bool secondary(unsigned i) { return i==8 || (i>=11 && i<=20); }
 std::atomic<int> stickX1000{0}, stickY1000{0};
 bool gameplay() { return g_CV_CursorCenter != 0; } // same signal as the web port
 
@@ -88,12 +90,10 @@ void release(const Finger &f) {
 }
 void releaseAll() { for (const Finger &f : fingers) release(f); fingers.clear(); held=latched=0; }
 void down(const SDL_TouchFingerEvent &e) {
-    if (width<=0 || height<=0 || !touchEnabled) return;
+    if (width<=0 || height<=0 || (!touchEnabled && gameplay())) return;
     float x=e.x*width/height, y=e.y, aspect=float(width)/height;
     Finger f{e.fingerId, Look, 0, e.x, e.y};
-    if (!gameplay() && controls[20].enabled && circle(x,y,controlX(controls[20],aspect),controls[20].y,controls[20].r)) {
-        f.kind=Skip; key(SDL_SCANCODE_SPACE,true);
-    } else if (!gameplay()) {
+    if (!gameplay()) {
         // A second menu finger must not release the first one's click.
         for (const Finger &existing : fingers) if (existing.kind == Menu) return;
         f.kind=Menu; mouse(e.x,e.y,SDL_MOUSEMOTION); mouse(e.x,e.y,SDL_MOUSEBUTTONDOWN);
@@ -101,13 +101,21 @@ void down(const SDL_TouchFingerEvent &e) {
         for (const Finger &existing : fingers) if (existing.kind == Stick) return;
         f.kind=Stick; updateStick(e.x,e.y);
     } else {
-        for (unsigned i=1; i<count; ++i) {
+        // The toggle always wins; when the panel is open, its controls win over
+        // overlapping primary controls on narrower screens.
+        for (unsigned pass=0; pass<3; ++pass) {
+          for (unsigned i=1; i<count; ++i) {
+            const bool extra=secondary(i);
+            if ((pass==0 && i!=21) || (pass==1 && (i==21 || !extra)) ||
+                (pass==2 && (i==21 || extra))) continue;
             const Control &c=controls[i];
-            if (!c.enabled || !circle(x,y,controlX(c,aspect),c.y,c.r)) continue;
+            if (!c.enabled || (extra && !expanded.load()) || !circle(x,y,controlX(c,aspect),c.y,c.r)) continue;
+            if (i==21) { expanded.store(!expanded.load()); return; }
             if (i==5) { f.kind=Pause; key(SDL_SCANCODE_ESCAPE,true); }
             else if (i==20) { f.kind=Skip; key(SDL_SCANCODE_SPACE,true); }
             else { f.kind=Button; f.action=controlBit(i); setAction(f.action,true); }
-            break;
+            fingers.push_back(f); return;
+          }
         }
     }
     fingers.push_back(f);
@@ -139,7 +147,7 @@ extern "C" void lt_android_touch_update(SDL_Window *window) {
     if (applyConfig()) releaseAll();
     bool active=gameplay();
     static bool last=false;
-    if (active!=last) { releaseAll(); last=active; fprintf(stderr,"LTTOUCH: mode=%s %dx%d\n",active?"game":"menu",width,height); }
+    if (active!=last) { releaseAll(); expanded.store(false); last=active; fprintf(stderr,"LTTOUCH: mode=%s %dx%d\n",active?"game":"menu",width,height); }
     show.store(active && touchEnabled,std::memory_order_relaxed);
 }
 extern "C" void lt_android_touch_pump() {
@@ -165,6 +173,7 @@ extern "C" void lt_android_touch_actions(uint8_t *actions) {
 extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_nativeShowControls(JNIEnv *,jclass) {
     return show.load(std::memory_order_relaxed) ? JNI_TRUE : JNI_FALSE;
 }
+extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_nativeExpanded(JNIEnv *,jclass) { return expanded.load() ? JNI_TRUE : JNI_FALSE; }
 extern "C" JNIEXPORT jint JNICALL Java_org_tron2_android_TronActivity_nativeStickX(JNIEnv *,jclass) { return stickX1000.load(); }
 extern "C" JNIEXPORT jint JNICALL Java_org_tron2_android_TronActivity_nativeStickY(JNIEnv *,jclass) { return stickY1000.load(); }
 

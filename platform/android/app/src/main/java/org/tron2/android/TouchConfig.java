@@ -5,12 +5,13 @@ import android.content.SharedPreferences;
 
 /** Shared geometry: x is in screen heights, negative values anchor to the right. */
 final class TouchConfig {
-    static final String[] LABEL={"MOVE","FIRE","JUMP","USE","RELOAD","PAUSE","CROUCH","DEFEND","PREV","NEXT","SUBS","1","2","3","4","5","6","MAIL","ZOOM","CAM","SKIP"};
-    static final String[] NAME_EN={"Move","Fire","Jump","Use","Reload","Pause","Crouch","Defend","Previous weapon","Next weapon","Subroutines","Choice 1","Choice 2","Choice 3","Choice 4","Choice 5","Choice 6","Email","Zoom","Light-cycle camera","Skip cinematic"};
-    static final String[] NAME_RU={"Движение","Огонь","Прыжок","Использовать","Перезарядка","Пауза","Присесть","Защита","Предыдущее оружие","Следующее оружие","Подпрограммы","Ответ 1","Ответ 2","Ответ 3","Ответ 4","Ответ 5","Ответ 6","Почта","Приближение","Камера светоцикла","Пропуск сцены"};
-    static final float[] X={.24f,-.18f,-.43f,-.43f,-.18f,-.14f,-.64f,-.64f,-.85f,-.85f,-.64f,.55f,.69f,.83f,.97f,1.11f,1.25f,-.42f,-.85f,-.64f,.45f};
-    static final float[] Y={.73f,.66f,.80f,.55f,.39f,.16f,.83f,.63f,.82f,.65f,.18f,.16f,.16f,.16f,.16f,.16f,.16f,.18f,.48f,.40f,.32f};
-    static final float[] R={.20f,.125f,.095f,.095f,.085f,.10f,.075f,.075f,.07f,.07f,.075f,.055f,.055f,.055f,.055f,.055f,.055f,.075f,.07f,.07f,.065f};
+    static final String[] LABEL={"MOVE","FIRE","JUMP","USE","RELOAD","PAUSE","CROUCH","DEFEND","PREV","NEXT","SUBS","1","2","3","4","5","6","MAIL","ZOOM","CAM","SKIP","•••"};
+    static final String[] NAME_EN={"Move","Fire","Jump","Use","Reload","Pause","Crouch","Defend","Previous weapon","Next weapon","Subroutines","Choice 1","Choice 2","Choice 3","Choice 4","Choice 5","Choice 6","Email","Zoom","Light-cycle camera","Skip cinematic","More controls"};
+    static final String[] NAME_RU={"Движение","Огонь","Прыжок","Использовать","Перезарядка","Пауза","Присесть","Защита","Предыдущее оружие","Следующее оружие","Подпрограммы","Ответ 1","Ответ 2","Ответ 3","Ответ 4","Ответ 5","Ответ 6","Почта","Приближение","Камера светоцикла","Пропуск сцены","Дополнительные кнопки"};
+    static final float[] X={.24f,-.18f,-.43f,-.43f,-.18f,-.14f,-.64f,-.64f,-.85f,-.85f,-.64f,.55f,.69f,.83f,.97f,1.11f,1.25f,-.42f,-.85f,-.64f,.45f,.27f};
+    static final float[] Y={.73f,.66f,.80f,.55f,.39f,.16f,.83f,.63f,.82f,.65f,.18f,.16f,.16f,.16f,.16f,.16f,.16f,.18f,.48f,.40f,.32f,.16f};
+    static final float[] R={.20f,.125f,.095f,.095f,.085f,.10f,.075f,.075f,.07f,.07f,.075f,.055f,.055f,.055f,.055f,.055f,.055f,.075f,.07f,.07f,.065f,.065f};
+    static boolean secondary(int i) { return i==8 || (i>=11 && i<=20); }
     final SharedPreferences prefs;
     TouchConfig(Context c) { prefs=c.getSharedPreferences("touch_layout",Context.MODE_PRIVATE); }
     boolean enabled() { return prefs.getBoolean("enabled",true); }

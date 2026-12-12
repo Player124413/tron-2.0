@@ -68,6 +68,12 @@ int main() {
     check(actions[COMMAND_ID_FORWARD] && actions[COMMAND_ID_FIRING],"21:9 stick and fire");
     finger(SDL_FINGERUP,6,.24f/aspect,.60f);
     finger(SDL_FINGERUP,7,(aspect-.18f)/aspect,.66f);
+    // Extra actions must not fire while the compact panel is closed.
+    finger(SDL_FINGERDOWN,8,.55f/aspect,.16f); finger(SDL_FINGERUP,8,.55f/aspect,.16f);
+    for(auto &v:actions) v=0;
+    lt_android_touch_actions(actions);
+    check(!actions[COMMAND_ID_CHOOSE_1],"closed panel ignores choices");
+    finger(SDL_FINGERDOWN,9,.27f/aspect,.16f); finger(SDL_FINGERUP,9,.27f/aspect,.16f);
     // The six decision buttons deliver distinct retail commands, including taps shorter than a frame.
     for(int i=0;i<6;i++) {
         float x=(.55f+i*.14f)/aspect;
@@ -76,6 +82,13 @@ int main() {
         lt_android_touch_actions(actions);
         check(actions[COMMAND_ID_CHOOSE_1+i],"decision action");
     }
+    // On 16:9 the sixth choice overlaps SUBS; the open panel must take precedence.
+    windowWidth=1800; windowHeight=1000; lt_android_touch_update(reinterpret_cast<SDL_Window*>(1));
+    finger(SDL_FINGERDOWN,29,1.25f/1.8f,.16f); finger(SDL_FINGERUP,29,1.25f/1.8f,.16f);
+    for(auto &v:actions) v=0;
+    lt_android_touch_actions(actions);
+    check(actions[COMMAND_ID_CHOOSE_6] && !actions[COMMAND_ID_SUBROUTINE_MENU],"panel priority on 16:9");
+    windowWidth=2520; windowHeight=1080; lt_android_touch_update(reinterpret_cast<SDL_Window*>(1));
     events.clear();
     finger(SDL_FINGERDOWN,30,.45f/aspect,.32f); finger(SDL_FINGERUP,30,.45f/aspect,.32f);
     check(events.size()==2 && events[0].type==SDL_KEYDOWN && events[0].key.keysym.scancode==SDL_SCANCODE_SPACE && events[1].type==SDL_KEYUP,"skip sends Space");
@@ -97,5 +110,8 @@ int main() {
     for(auto &v:actions) v=0;
         lt_android_touch_actions(actions);
     check(!actions[COMMAND_ID_FIRING],"disabled touch does not send actions");
+    events.clear(); g_CV_CursorCenter=0; lt_android_touch_update(reinterpret_cast<SDL_Window*>(1));
+    finger(SDL_FINGERDOWN,34,.4f,.3f); finger(SDL_FINGERUP,34,.4f,.3f);
+    check(events.size()==4 && events[1].type==SDL_MOUSEBUTTONDOWN,"menu remains touch accessible when controls disabled");
     printf("touch integration: OK\n");
 }

@@ -7,7 +7,7 @@
 #   tron2-<version>-linux-x86_64.AppImage  one file for Linux with glibc 2.35 or later (Docker image $APPIMAGE_IMAGE_X86_64)
 #   tron2-<version>-linux-arm64.AppImage   the same for arm64 (Docker image $APPIMAGE_IMAGE_ARM64)
 #   tron2-<version>-web.zip                the browser build and a small local server
-#   tron2-<version>-android-arm64.apk      the Android app (SDK and NDK, through gradle)
+#   tron2-<version>-android-universal.apk      the Android app (SDK and NDK, through gradle)
 #   SHA256SUMS, RELEASE_NOTES.md
 # Each target first brings its build up to date (ninja, in Docker for Linux and the browser).
 # No archive holds retail data: the player brings their own Tron 2.0 files.
@@ -391,9 +391,9 @@ make_appimage() {
 }
 
 build_android() {
-  say "build Android arm64"
+  say "build Android arm64 and ARMv7"
   # The retail data comes from TRON_GAME_DIR: a release job sets it, or the package is a build test.
-  TRON_ANDROID_ABI=arm64-v8a TRON_ANDROID_VERSION=$version platform/android/build.sh
+  TRON_ANDROID_ABI=arm64-v8a,armeabi-v7a TRON_ANDROID_VERSION=$version platform/android/build.sh
 }
 
 # The APK of the debug variant is the release artifact: the release APKs need a signing key, and the
@@ -422,7 +422,7 @@ make_android() {
   done
   "$readelf" -d "$work/libmain.so" | grep -q 'libavformat.so' || die "libmain.so is not linked to FFmpeg"
   say "android: $apk (SDL_main and FFmpeg found)"
-  cp "$apk" "$dist/tron2-$version-android-arm64.apk"
+  cp "$apk" "$dist/tron2-$version-android-universal.apk"
 }
 
 make_web() {
@@ -508,7 +508,7 @@ if [ "$step" != finish ]; then
   if wants android-arm64; then
     [ "${RELEASE_NO_BUILD:-}" = 1 ] || build_android
     make_android
-    produced+=("$dist/tron2-$version-android-arm64.apk")
+    produced+=("$dist/tron2-$version-android-universal.apk")
   fi
   [ ${#produced[@]} -gt 0 ] || die "no known target in RELEASE_TARGETS: $targets"
   echo "$commit" > "$meta/commit-$(echo "$targets" | tr ' ' '\n' | grep . | head -1)"
