@@ -9,6 +9,7 @@
 #include <sys/time.h>
 #include <sys/resource.h>
 #include <iostream>
+#include <cstdio>
 #include <vector>
 #include <SDL_syswm.h>
 // On Android, SDLActivity calls a function named SDL_main out of libmain.so, and this header is the
@@ -339,7 +340,19 @@ int RunClientApp()
 	SDL_GetWindowWMInfo(pGlob->m_window, &info);
 #endif
 
-    if(StartClient(pGlob)) {
+    bool started = StartClient(pGlob);
+#ifdef __ANDROID__
+    if (!started) {
+        // A phone has no console, no dialog and no core file: a client that does not start leaves a
+        // window that closes and nothing else. The message that the manager built is in the glob, and
+        // this is the only place that reads it for a run that never reached its loop. Written to fd 2,
+        // which the Android startup points at the log file, and flushed: std::cout is buffered and the
+        // process ends on the next line.
+        const char *why = pGlob->m_ExitMessage[0] ? pGlob->m_ExitMessage : "StartClient returned false";
+        dprintf(STDERR_FILENO, "LTSTART failed: %s\n", why);
+    }
+#endif
+    if(started) {
         if (getenv("LT_MOUSE_ABSOLUTE")) {
             dsi_PrintToConsole("LT_MOUSE_ABSOLUTE: no relative mouse mode and no cursor warp");
         }

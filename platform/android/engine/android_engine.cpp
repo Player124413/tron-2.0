@@ -90,10 +90,16 @@ static void LTAndroidRedirectOutput(const char *pDataFolder)
     snprintf(acMessage, sizeof(acMessage), "Output of the engine: %s", acNew);
     LTAndroidLog(ANDROID_LOG_INFO, acMessage);
 
-    char acBanner[256];
-    snprintf(acBanner, sizeof(acBanner), "\n=== Tron 2.0 on Android: the engine starts ===\n");
-    fputs(acBanner, stderr);
+}
+
+// Written after the redirect, so the first line of the file marks the run even when the engine dies
+// before it prints anything of its own.
+static void LTAndroidBanner()
+{
+    struct stat st = {};
+    fputs("\n=== Tron 2.0 on Android: the engine starts ===\n", stderr);
     fflush(stderr);
+    (void)st;
 }
 
 // Owns the string: a File object in Java, and a static buffer under the test builds.
@@ -135,6 +141,7 @@ extern "C" void lt_android_engine_startup()
         if (getcwd(acHere, sizeof(acHere)))
         {
             LTAndroidRedirectOutput(acHere);
+            LTAndroidBanner();
         }
     }
 

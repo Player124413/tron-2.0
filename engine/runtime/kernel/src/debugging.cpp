@@ -28,6 +28,12 @@ void DebugOut(const char *pMsg, ...) {
 
 #if defined(_WIN32) || defined(__XBOX)
     OutputDebugString(msg);
+#elif defined(__ANDROID__)
+    // The release build of a phone is the only build there is: without this, a run leaves no trace at
+    // all until the renderer draws its first frame, and a start that fails before it looks like a
+    // process that vanished. fd 2 is the log file (android_engine.cpp).
+    fputs(msg, stderr);
+    fputc('\n', stderr);
 #else
 	// __LINUX
 	#if defined(__DEBUG)
