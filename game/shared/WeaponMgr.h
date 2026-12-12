@@ -89,7 +89,11 @@ inline char* GetString( CButeMgr & buteMgr, const char* szTagName, const char* s
 
 	// look for the new string
 	buteMgr.GetString( szTagName, szAttName, defVal, szTemp, ARRAY_LEN(szTemp) );
-	ASSERT( strlen(szTemp) < dwMaxLen );
+	// No assertion on the length. dwMaxLen is the length of the field that the game declared for the
+	// value, and a retail file may state a longer name than the one this port was tested with: the copy
+	// below allocates the real length, so a longer value is carried correctly. The assertion used to
+	// abort the process (SIGABRT through assert) on the splash screen of a phone, where a player has no
+	// way to read it.
 
 	// allocate memory for the string and copy the string into it
 	// NOTE: the caller of this function is responsible

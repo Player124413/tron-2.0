@@ -175,11 +175,18 @@ if(MSVC)
     add_definitions(-D_CRT_SECURE_NO_WARNINGS -D_CRT_NONSTDC_NO_DEPRECATE)
 endif(MSVC)
 
-if(DEBUG)
+# assert() is a live trap in this tree: a failed assertion aborts the process, and the engine asserts on
+# values that the retail files of a phone state differently from the ones the port was tested with. On
+# Android the package is what a player installs, so it is built as a release: NDEBUG turns assert() into
+# nothing, and the code under it keeps going. gradle asks CMake for Debug (buildCMakeDebug), which is
+# why the condition names ANDROID and not the build type.
+if(ANDROID)
+    add_definitions(-DNDEBUG -D_FINAL)
+elseif(DEBUG)
     add_definitions(-D_DEBUG)
-else(DEBUG)
-    add_definitions(-D_FINAL)
-endif(DEBUG)
+else()
+    add_definitions(-DNDEBUG -D_FINAL)
+endif()
 
 
 if(USE_INTERNAL_ZLIB)

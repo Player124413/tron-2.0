@@ -89,7 +89,18 @@ public:
 	void SetColorRuns( const TextColorRuns &runs ) { m_ColorRuns = runs; }
 
 	// control if we are updating
-	void Start()   { SETFLAG( m_flags, CTIMEDTEXTFLAG_RUNNING );	m_prevUpdateTime = g_pLTClient->GetTime(); ASSERT( m_text );  m_fLineYPos = m_text->GetPolys()[ 0 ].verts[ 0 ].y; }
+	void Start()
+	{
+		SETFLAG( m_flags, CTIMEDTEXTFLAG_RUNNING );
+		m_prevUpdateTime = g_pLTClient->GetTime();
+		// The text may not be ready yet, and the assertion that used to guard this line is compiled out
+		// of a release build: without the check, the line below dereferences null on a phone and the
+		// game dies with a fault that reads like a crash of the renderer.
+		if ( m_text )
+		{
+			m_fLineYPos = m_text->GetPolys()[ 0 ].verts[ 0 ].y;
+		}
+	}
 	void Pause()   { CLEARFLAG( m_flags, CTIMEDTEXTFLAG_RUNNING ); }
 	void Resume()  { SETFLAG( m_flags, CTIMEDTEXTFLAG_RUNNING );	m_prevUpdateTime = g_pLTClient->GetTime(); }
 
