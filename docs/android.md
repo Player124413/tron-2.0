@@ -263,3 +263,15 @@ legacy 8-bit UI font sizes; GLES scales the picture to the screen. The existing 
 computes horizontal FOV from the aspect ratio and menus retain their centered 4:3 layout.
 Movies retain their original aspect instead of being stretched. Device-specific cutouts,
 resizing and all screens still require on-device verification.
+
+### Touch controls
+
+In the launcher, **Touch controls** disables the entire touch translator (including menu taps), for use with a keyboard or controller. Re-enable it in the launcher. **Edit touch controls** opens a landscape editor: drag a circle to move it, select it to resize or hide it, use Reset to restore defaults, and Done to return. Hidden circles remain selectable in the editor. Numbers select decisions; SKIP sends Space for skippable in-engine cinematics. A tap on a full-screen movie also skips it. Some scenes are deliberately unskippable in the original game. The language switch changes launcher/editor text, not the game's retail resources.
+
+### Updating and signing
+
+Android updates retain the package's internal data only when the application ID and signing certificate match the installed APK, and the version code is not lower. The application ID remains `org.tron2.android` and the current version code remains 1. Previous CI builds use Gradle's debug signing: on a fresh runner the debug keystore can be generated anew, so the certificate may differ. There is no way to make an already installed APK accept a different signing key or recover its private key from the APK. **Do not uninstall if you want to keep the data.** An update must use the original signing key. For future builds, supply an existing keystore through the `TRON_ANDROID_KEYSTORE`, `TRON_ANDROID_KEYSTORE_PASSWORD`, `TRON_ANDROID_KEY_ALIAS` and `TRON_ANDROID_KEY_PASSWORD` environment variables. Keep the keystore outside the repository and configure these values in a secure build environment. A different key will not update an existing install; test signing with `apksigner verify --print-certs` before distributing a build.
+
+### Experimental 32-bit ARM build
+
+`TRON_ANDROID_ABI=armeabi-v7a TRON_NO_RETAIL=1 platform/android/build.sh` requests a separate ARMv7 APK. ARMv7 still needs OpenGL ES 3.0 and Android 5.0 or later. A successful compile is not proof that it runs correctly on every 32-bit device; test with actual hardware and game data before distributing it as supported.

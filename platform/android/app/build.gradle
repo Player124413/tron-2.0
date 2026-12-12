@@ -62,7 +62,27 @@ android {
         }
     }
 
+    // Optional persistent signing key for locally controlled update-compatible builds.
+    // Never put the keystore or passwords into the repository.
+    def signingVars = ["TRON_ANDROID_KEYSTORE", "TRON_ANDROID_KEYSTORE_PASSWORD", "TRON_ANDROID_KEY_ALIAS", "TRON_ANDROID_KEY_PASSWORD"]
+    def providedSigning = signingVars.count { System.getenv(it) }
+    if (providedSigning != 0 && providedSigning != signingVars.size()) {
+        throw new GradleException("Set all TRON_ANDROID_KEYSTORE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD variables")
+    }
+    signingConfigs {
+        if (providedSigning == signingVars.size()) {
+            persistent {
+                storeFile file(System.getenv("TRON_ANDROID_KEYSTORE"))
+                storePassword System.getenv("TRON_ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("TRON_ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("TRON_ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (providedSigning == signingVars.size()) signingConfig signingConfigs.persistent
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
