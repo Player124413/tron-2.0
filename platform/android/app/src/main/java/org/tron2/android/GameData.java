@@ -44,18 +44,24 @@ final class GameData {
             "GameDLL.rez", "Gamep3.rez", "Gamep4.rez", "gamep5.rez", "gamep6.rez",
             "autoexec.cfg"};
 
-    /** The spellings of those files in a retail folder of Windows. */
-    private static final String[][] ALIASES = {
-            {"engine.rez", "Engine.REZ", "ENGINE.REZ"},
-            {"game.rez", "Game.REZ", "GAME.REZ"},
-            {"game2.rez", "Game2.REZ", "GAME2.REZ"},
-            {"sound.rez", "Sound.REZ", "SOUND.REZ"},
-            {"GameDLL.rez", "GAMEDLL.REZ", "gamedll.rez"},
-            {"Gamep3.rez", "GAMEP3.REZ", "gamep3.rez"},
-            {"Gamep4.rez", "GAMEP4.REZ", "gamep4.rez"},
-            {"gamep5.rez", "GAMEP5.REZ", "Gamep5.rez"},
-            {"gamep6.rez", "GAMEP6.REZ", "Gamep6.rez"},
-            {"autoexec.cfg", "AUTOEXEC.CFG", "Autoexec.cfg"}};
+    /**
+     * The name of a required file, whatever case it was written in, or null when the file is not one of
+     * them.
+     *
+     * A retail folder of Windows carries the four archives of the client in mixed case: Engine.REZ,
+     * Game.rez, Game2.rez, Sound.rez. The engine asks for them in the case of {@link #REQUIRED}, and a
+     * phone is case sensitive, so the case has to be fixed before the check and before the start. A
+     * table of the spellings was wrong: it listed Game.REZ but not Game.rez, and the three files that
+     * every retail install carries that way stayed under a name the engine never opens.
+     */
+    private static String canonical(String name) {
+        for (String wanted : REQUIRED) {
+            if (wanted.equalsIgnoreCase(name)) {
+                return wanted;
+            }
+        }
+        return null;
+    }
 
     /** Called on the worker thread while the files are copied. */
     interface Progress {
@@ -259,25 +265,38 @@ final class GameData {
 
     /**
      * The engine asks for its archives by fixed names, and a folder of Windows carries them in another
-     * case. A phone is case sensitive, so every file that matches an alias is renamed to the name of
-     * {@link #REQUIRED}.
+     * case. A phone is case sensitive, so every file whose name is one of {@link #REQUIRED} in another
+     * case is renamed to the name of the list.
+     *
+     * Cheap: one listing of one folder and a rename per file that needs it. The launcher runs it on
+     * every visit, so a folder that was copied before this check existed is repaired without a second
+     * copy of a gigabyte.
      */
     static void normalizeNames(File dir) {
-        for (int i = 0; i < REQUIRED.length; i++) {
-            File wanted = new File(dir, REQUIRED[i]);
-            if (wanted.isFile()) {
+        File[] entries = dir.listFiles();
+        if (entries == null) {
+            return;
+        }
+        for (File source : entries) {
+            if (!source.isFile()) {
                 continue;
             }
-            for (String alias : ALIASES[i]) {
-                File source = new File(dir, alias);
-                if (source.isFile()) {
-                    if (source.renameTo(wanted)) {
-                        Log.i(TAG, "Renamed " + alias + " to " + REQUIRED[i]);
-                    } else {
-                        Log.w(TAG, "Cannot rename " + source + " to " + wanted);
-                    }
-                    break;
-                }
+            String name = source.getName();
+            String wanted = canonical(name);
+            if (wanted == null || wanted.equals(name)) {
+                continue;
+            }
+            File out = new File(dir, wanted);
+            if (out.exists()) {
+                // Both are there: the engine opens the one whose case it asks for, and the other one
+                // stays as it is. Not an error, and not a reason to touch a file of the player.
+                Log.i(TAG, "Both " + name + " and " + wanted + " are there, keeping both");
+                continue;
+            }
+            if (source.renameTo(out)) {
+                Log.i(TAG, "Renamed " + name + " to " + wanted);
+            } else {
+                Log.w(TAG, "Cannot rename " + source + " to " + out);
             }
         }
     }
@@ -316,5 +335,19 @@ final class GameData {
 
     static String describe(List<String> missing) {
         return Arrays.toString(missing.toArray());
+    }
+
+    /**
+     * What to tell a player whose folder has no data of the update. The retail 1.030 install has the
+     * four archives of the client and no patch at all, and the game does not start without them.
+     */
+    static String hint(List<String> missing) {
+        for (String name : missing) {
+            if (name.startsWith("Gamep") || name.equals("GameDLL.rez")) {
+                return "Tron 2.0 must be updated to 1.042: the GameDLL.rez and Gamep*.rez files come "
+                        + "from that update, and a 1.030 install has none of them.";
+            }
+        }
+        return null;
     }
 }

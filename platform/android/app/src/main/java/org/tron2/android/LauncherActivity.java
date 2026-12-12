@@ -143,6 +143,11 @@ public class LauncherActivity extends Activity {
     /** The state of the folder: either the game can start, or the screen says what is missing. */
     private void refresh() {
         File dir = GameData.folder(this);
+        // A folder that was copied before the check existed, or by a tool that keeps the case of
+        // Windows, carries Game.rez where the engine opens game.rez. Fix that first: it costs one
+        // listing, and it repairs a gigabyte that is already there instead of asking for a second one.
+        GameData.normalizeNames(dir);
+
         List<String> missing = GameData.missing(dir);
         if (missing.isEmpty()) {
             setStatus("The game data is ready", dir.toString());
@@ -151,8 +156,9 @@ public class LauncherActivity extends Activity {
             mPick.setVisibility(View.VISIBLE);
             return;
         }
+        String hint = GameData.hint(missing);
         setStatus("The game data is missing", "Not found in " + dir + ": "
-                + GameData.describe(missing));
+                + GameData.describe(missing) + (hint == null ? "" : "\n\n" + hint));
         mPick.setVisibility(View.VISIBLE);
         mStart.setVisibility(View.GONE);
     }
