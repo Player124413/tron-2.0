@@ -509,16 +509,29 @@ extern "C" void d3dgl_ConfigureSDL();
 // platform/android/engine/android_engine.cpp: the data folder has the files of the package, and the
 // cache folder is the writable one of the app.
 extern "C" void lt_android_engine_startup();
+// The log file, before SDL initializes anything: SDL_Init runs dozens of subsystems and can end the
+// process itself, and a run that leaves no file cannot be diagnosed from the phone at all.
+extern "C" void lt_android_early_log();
 #endif
 
 int main(int p1, char *p2[])
 {
+#ifdef __ANDROID__
+    // The first statement of the program: from here on, everything the engine and SDL print lands in
+    // the log file of the app, including the reason that SDL_Init gives up.
+    lt_android_early_log();
+#endif
 #ifdef __EMSCRIPTEN__
     // The engine runs in Node or in a Worker, without a DOM. SDL video, audio and joystick need one.
     SDL_Init(SDL_INIT_TIMER | SDL_INIT_EVENTS);
     web_input_init();
 #else
-	SDL_Init(SDL_INIT_EVERYTHING);
+    if (SDL_Init(SDL_INIT_EVERYTHING) != 0)
+    {
+        // A phone has no console for this, and the renderer cannot run without SDL: say it and stop.
+        dprintf(STDERR_FILENO, "LTSTART failed: SDL_Init: %s\n", SDL_GetError());
+        return -1;
+    }
 #ifdef LT_D3D9_GLES
 	d3dgl_ConfigureSDL();
 #endif

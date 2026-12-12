@@ -119,13 +119,28 @@ final class TronLog {
         BufferedReader reader = null;
         try {
             reader = new BufferedReader(new InputStreamReader(new FileInputStream(log), "UTF-8"));
+            StringBuilder block = new StringBuilder();
+            boolean inBlock = false;
             String line = reader.readLine();
             while (line != null) {
                 if (line.startsWith("LTCRASH ")) {
-                    // Keep the last one: the report is of the run that just ended.
-                    found = line;
+                    // A block of a Java fault runs on over the lines that start with two spaces. Keep
+                    // the last block: the report is of the run that just ended.
+                    block.setLength(0);
+                    block.append(line);
+                    inBlock = true;
+                } else if (inBlock) {
+                    if (line.startsWith("  ")) {
+                        block.append('\n').append(line);
+                    } else {
+                        found = block.toString();
+                        inBlock = false;
+                    }
                 }
                 line = reader.readLine();
+            }
+            if (inBlock) {
+                found = block.toString();
             }
         } catch (IOException e) {
             Log.w(TAG, "Cannot read " + log + ": " + e.getMessage());
@@ -140,6 +155,50 @@ final class TronLog {
             }
         }
         return found;
+    }
+
+    /**
+     * Appends a fault of the Java side to the engine log.
+     *
+     * The two faults land in one file because the person who reads it holds one phone, and a report
+     * that says where a start stopped is worth more than two files that nobody knows to look for.
+     */
+    static void writeFault(File folder, String line) throws IOException {
+        if (line == null || folder == null) {
+            return;
+        }
+        File log = new File(folder, ENGINE_LOG);
+        FileOutputStream out = new FileOutputStream(log, true);
+        try {
+            out.write(("LTCRASH " + line + "\n").getBytes("UTF-8"));
+        } finally {
+            out.close();
+        }
+    }
+
+    /** One line for a throwable: its class, its message and the first frames of its stack. */
+    static String faultFromThrowable(Throwable error) {
+        if (error == null) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("java ").append(error.getClass().getName());
+        if (error.getMessage() != null) {
+            sb.append(": ").append(error.getMessage());
+        }
+        StackTraceElement[] frames = error.getStackTrace();
+        int n = Math.min(frames.length, 12);
+        for (int i = 0; i < n; i++) {
+            sb.append("\n  #").append(i).append(' ').append(frames[i].toString());
+        }
+        Throwable cause = error.getCause();
+        if (cause != null && cause != error) {
+            sb.append("\n  caused by ").append(cause.getClass().getName());
+            if (cause.getMessage() != null) {
+                sb.append(": ").append(cause.getMessage());
+            }
+        }
+        return sb.toString();
     }
 
     /** True when the engine wrote anything at all: the game was started at least once. */

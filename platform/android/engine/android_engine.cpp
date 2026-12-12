@@ -117,6 +117,21 @@ static const char *LTAndroidDataDir()
 #endif
 }
 
+// Called as the very first thing of main(), before SDL_Init: SDL can fail there, and a run that dies
+// inside SDL_Init writes nothing at all when the descriptors still point at logcat. The folder is the
+// one that SDL hands out, and SDL_AndroidGetInternalStoragePath works before SDL_Init.
+extern "C" void lt_android_early_log()
+{
+#if defined(__ANDROID__)
+    const char *pData = SDL_AndroidGetInternalStoragePath();
+    if (pData && pData[0])
+    {
+        LTAndroidRedirectOutput(pData);
+        LTAndroidBanner();
+    }
+#endif
+}
+
 extern "C" void lt_android_engine_startup()
 {
     const char *pData = LTAndroidDataDir();
@@ -132,17 +147,6 @@ extern "C" void lt_android_engine_startup()
     else
     {
         LTAndroidLog(ANDROID_LOG_ERROR, "SDL gave no data folder: the engine starts where the process did");
-    }
-
-    // The output of the engine, before anything else reads a file: this is the only trail that a
-    // native fault leaves on the device.
-    {
-        char acHere[512];
-        if (getcwd(acHere, sizeof(acHere)))
-        {
-            LTAndroidRedirectOutput(acHere);
-            LTAndroidBanner();
-        }
     }
 
     // The cache folder: an inner folder of the data folder, so it goes away with the app.

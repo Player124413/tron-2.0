@@ -189,16 +189,28 @@ public class LauncherActivity extends Activity {
      */
     private void checkLastGameExit() {
         File dir = GameData.folder(this);
+        File flag = new File(dir, TronApp.CRASH_FLAG);
         File log = new File(dir, TronLog.ENGINE_LOG);
-        if (!log.isFile()) {
+
+        String fault = log.isFile() ? TronLog.lastFault(log) : null;
+        if (fault == null && !flag.exists()) {
             return;
         }
-        String fault = TronLog.lastFault(log);
-        if (fault != null) {
-            setStatus("The game stopped with an error", fault
+        // One report per crash: the screen keeps the reason, and the next visit asks again.
+        flag.delete();
+
+        if (fault == null) {
+            setStatus("The last start ended with an error", "The engine left no message. "
+                    + "Send the log: it holds what ran before the end.");
+        } else {
+            // The first line names the fault; the rest is the stack, which belongs in the report and
+            // not on a phone screen.
+            int end = fault.indexOf('\n');
+            String first = end < 0 ? fault : fault.substring(0, end);
+            setStatus("The last start ended with an error", first
                     + "\n\nSend the log: the button below writes it and opens the share sheet.");
-            mShare.setText("Share log (the game crashed)");
         }
+        mShare.setText("Share log (the game crashed)");
     }
 
     @Override
