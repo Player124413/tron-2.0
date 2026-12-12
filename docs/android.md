@@ -76,6 +76,23 @@ adb push /path/to/Tron2.0/. /data/local/tmp/tron
 adb shell run-as org.tron2.android cp -r /data/local/tmp/tron/. files/
 ```
 
+## When the game does not start
+
+A native fault ends the process, and the process holds the launcher too: the window goes away with no
+message. The engine writes its output into `tron-log.txt` in the app folder (the Java layer cannot read
+logcat), and its crash handler, which is on by default on Android, appends the signal, the faulting
+address, the library and the frames. The launcher opens with the fault of the last run when there is
+one, and **Share log** writes one file with the device, the state of the data, the top level of the
+folder and both engine logs, and opens the share sheet.
+
+The file is also written to the cache folder of the app, and the same text is in logcat under the tags
+`Tron2` (the Java layer) and `Lithtech` (the engine). With a cable:
+
+```sh
+adb shell run-as org.tron2.android cat files/tron-log.txt
+adb logcat -s Tron2 Lithtech
+```
+
 The staging step matters. The engine, the game modules and SDL2 have to sit in the native library
 folder of the package: Android refuses to `dlopen` a library from anywhere else, and only by a name
 without a path. `build.sh` copies them to `platform/android/app/src/main/jniLibs/<abi>`, the folder
