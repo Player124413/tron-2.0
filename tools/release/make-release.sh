@@ -401,7 +401,23 @@ build_android() {
 make_android() {
   local apk=platform/android/app/build/outputs/apk/debug/app-debug.apk
   [ -f "$apk" ] || die "no $apk: the Android build did not package it"
-  say "android: $apk"
+
+  # SDLActivity looks the entry point up by the name SDL_main in libmain.so, and an exception in
+  # logcat is the only thing that a package without it says: the window closes on the splash screen
+  # and a phone shows a crash. The check is here because this is where every Android package passes.
+  local so
+  so=$(unzip -Z1 "$apk" 'lib/*/libmain.so' 2>/dev/null | head -1)
+  [ -n "$so" ] || die "no libmain.so in $apk"
+  local readelf
+  readelf=$(command -v llvm-readelf || command -v readelf || true)
+  [ -n "$readelf" ] || die "no readelf to check the entry point of $so"
+  if ! unzip -p "$apk" "$so" > "$work/libmain.so" 2>/dev/null; then
+    die "cannot read $so out of $apk"
+  fi
+  if ! "$readelf" --dyn-syms "$work/libmain.so" | grep -q ' SDL_main$'; then
+    die "$so exports no SDL_main: SDLActivity cannot start the engine in this package"
+  fi
+  say "android: $apk (SDL_main found in $so)"
   cp "$apk" "$dist/tron2-$version-android-arm64.apk"
 }
 

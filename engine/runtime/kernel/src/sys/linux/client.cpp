@@ -11,6 +11,11 @@
 #include <iostream>
 #include <vector>
 #include <SDL_syswm.h>
+// On Android, SDLActivity calls a function named SDL_main out of libmain.so, and this header is the
+// only thing that gives main that name: SDL_syswm.h does not include it. Without it the library
+// exports plain main, the Java side finds nothing, the engine never runs, and the window closes on
+// the splash screen with the reason in logcat only.
+#include <SDL_main.h>
 #include <csignal>
 #include <dlfcn.h>
 #ifdef __EMSCRIPTEN__
