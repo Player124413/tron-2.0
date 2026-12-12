@@ -2045,16 +2045,27 @@ void CButeMgr::GetString(const char* szTagName, const char* szAttName, const cha
 	if( !m_bSuccess && !defVal )
 		DisplayMessage("Symbol not found - [%s]:%s", szTagName, szAttName);
 
+	// At most maxLen-1 characters and always a terminator, whichever branch writes the buffer.
+	// strncpy copies exactly the count that it is given and adds nothing when the source is longer:
+	// with a count of maxLen the caller's buffer ends without a terminator, and the strlen that reads
+	// it next walks off the end of the allocation. On a phone that is a SIGSEGV inside libc, which is
+	// what a start looked like after the assertion that used to catch this was compiled out.
+	const uint32 nCapacity = maxLen - 1;
 	if( m_bSuccess )
 	{
 		uint32 nLength = (uint32)strlen( pRet );
-		if ( nLength < ( int )maxLen )
-			maxLen = nLength + 1;
-		strncpy(szResult, pRet, maxLen);
+		strncpy(szResult, pRet, nLength < nCapacity ? nLength : nCapacity);
+		szResult[nLength < nCapacity ? nLength : nCapacity] = 0;
 	}
 	else if (defVal)
 	{
-		strncpy(szResult, defVal, maxLen);
+		size_t nLength = strlen(defVal);
+		strncpy(szResult, defVal, nLength < nCapacity ? nLength : nCapacity);
+		szResult[nLength < nCapacity ? nLength : nCapacity] = 0;
+	}
+	else
+	{
+		szResult[0] = 0;
 	}
 }
 
