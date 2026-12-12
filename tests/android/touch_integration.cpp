@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
+#include "jni.h"
 #include "game/shared/CommandIDs.h"
 static std::vector<SDL_Event> events;
 int32_t g_CV_CursorCenter=0;
@@ -15,6 +16,8 @@ extern "C" void lt_android_touch_update(SDL_Window*);
 extern "C" void lt_android_touch_event(const SDL_Event*);
 extern "C" void lt_android_touch_pump();
 extern "C" void lt_android_touch_actions(uint8_t*);
+extern "C" void Java_org_tron2_android_TronActivity_nativeSetControl(JNIEnv*,jclass,jint,jfloat,jfloat,jfloat,jboolean);
+extern "C" void Java_org_tron2_android_TronActivity_nativeApplyControls(JNIEnv*,jclass,jboolean);
 void check(bool ok, const char *msg) { if (!ok) { fprintf(stderr,"FAIL: %s\n",msg); std::abort(); } }
 void finger(Uint32 type, int id, float x, float y) { SDL_Event e{}; e.type=type; e.tfinger.fingerId=id; e.tfinger.x=x; e.tfinger.y=y; lt_android_touch_event(&e); lt_android_touch_pump(); }
 int main() {
@@ -65,5 +68,34 @@ int main() {
     check(actions[COMMAND_ID_FORWARD] && actions[COMMAND_ID_FIRING],"21:9 stick and fire");
     finger(SDL_FINGERUP,6,.24f/aspect,.60f);
     finger(SDL_FINGERUP,7,(aspect-.18f)/aspect,.66f);
+    // The six decision buttons deliver distinct retail commands, including taps shorter than a frame.
+    for(int i=0;i<6;i++) {
+        float x=(.55f+i*.14f)/aspect;
+        finger(SDL_FINGERDOWN,10+i,x,.16f); finger(SDL_FINGERUP,10+i,x,.16f);
+        for(auto &v:actions) v=0;
+        lt_android_touch_actions(actions);
+        check(actions[COMMAND_ID_CHOOSE_1+i],"decision action");
+    }
+    events.clear();
+    finger(SDL_FINGERDOWN,30,.45f/aspect,.32f); finger(SDL_FINGERUP,30,.45f/aspect,.32f);
+    check(events.size()==2 && events[0].type==SDL_KEYDOWN && events[0].key.keysym.scancode==SDL_SCANCODE_SPACE && events[1].type==SDL_KEYUP,"skip sends Space");
+    // Changed layout is applied atomically on the engine thread and stops a held action.
+    finger(SDL_FINGERDOWN,31,(aspect-.18f)/aspect,.66f);
+    Java_org_tron2_android_TronActivity_nativeSetControl(nullptr,nullptr,1,.7f,.6f,.08f,JNI_TRUE);
+    Java_org_tron2_android_TronActivity_nativeApplyControls(nullptr,nullptr,JNI_TRUE);
+    lt_android_touch_update(reinterpret_cast<SDL_Window*>(1));
+    for(auto &v:actions) v=0;
+        lt_android_touch_actions(actions);
+    check(!actions[COMMAND_ID_FIRING],"layout change releases held action");
+    finger(SDL_FINGERDOWN,32,.7f/aspect,.6f); finger(SDL_FINGERUP,32,.7f/aspect,.6f);
+    for(auto &v:actions) v=0;
+        lt_android_touch_actions(actions);
+    check(actions[COMMAND_ID_FIRING],"moved and resized fire button");
+    Java_org_tron2_android_TronActivity_nativeApplyControls(nullptr,nullptr,JNI_FALSE);
+    lt_android_touch_update(reinterpret_cast<SDL_Window*>(1));
+    finger(SDL_FINGERDOWN,33,.7f/aspect,.6f); finger(SDL_FINGERUP,33,.7f/aspect,.6f);
+    for(auto &v:actions) v=0;
+        lt_android_touch_actions(actions);
+    check(!actions[COMMAND_ID_FIRING],"disabled touch does not send actions");
     printf("touch integration: OK\n");
 }

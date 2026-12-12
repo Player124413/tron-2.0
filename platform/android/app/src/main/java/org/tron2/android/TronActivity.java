@@ -90,6 +90,7 @@ public class TronActivity extends SDLActivity {
         }
 
         super.onCreate(savedInstanceState);
+        syncTouchConfig();
         if (mLayout != null) {
             // This view only draws; SDL's surface below it receives every touch.
             mLayout.addView(new ControlsView(), new ViewGroup.LayoutParams(
@@ -100,6 +101,13 @@ public class TronActivity extends SDLActivity {
     private static native boolean nativeShowControls();
     private static native int nativeStickX();
     private static native int nativeStickY();
+    private static native void nativeSetControl(int index,float x,float y,float radius,boolean visible);
+    private static native void nativeApplyControls(boolean enabled);
+    private void syncTouchConfig() {
+        TouchConfig config=new TouchConfig(this);
+        for(int i=0;i<TouchConfig.LABEL.length;i++) nativeSetControl(i,config.x(i),config.y(i),config.r(i),config.visible(i));
+        nativeApplyControls(config.enabled());
+    }
 
     /** Transparent and non-interactive: SDL receives the real multi-touch events underneath. */
     private final class ControlsView extends View {
@@ -134,17 +142,24 @@ public class TronActivity extends SDLActivity {
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            if (nativeShowControls()) {
+            {
+                boolean game=nativeShowControls();
                 float h = getHeight(), w = getWidth();
-                float x=.24f*h, y=.73f*h, r=.20f*h;
-                ring(canvas, x, y, r, 70);
-                float sx=nativeStickX()/1000f, sy=nativeStickY()/1000f;
-                ring(canvas, x+sx*r*.58f, y+sy*r*.58f, r*.38f, 155);
-                button(canvas, 0, w-.18f*h, .66f*h, .125f*h);
-                button(canvas, 1, w-.43f*h, .80f*h, .095f*h);
-                button(canvas, 2, w-.43f*h, .55f*h, .095f*h);
-                button(canvas, 3, w-.18f*h, .39f*h, .085f*h);
-                button(canvas, 4, w-.14f*h, .16f*h, .10f*h);
+                TouchConfig config=new TouchConfig(TronActivity.this);
+                for(int i=0;i<TouchConfig.LABEL.length;i++) {
+                    if(!config.enabled() || !config.visible(i) || (!game && i!=20)) continue;
+                    float x=TouchConfig.center(config.x(i),w,h),y=config.y(i)*h,r=config.r(i)*h;
+                    if(i==0) {
+                        ring(canvas,x,y,r,70);
+                        ring(canvas,x+nativeStickX()/1000f*r*.58f,y+nativeStickY()/1000f*r*.58f,r*.38f,155);
+                    } else if(i<=5) button(canvas,i-1,x,y,r);
+                    else {
+                        ring(canvas,x,y,r,112);
+                        paint.setColor(Color.WHITE); paint.setTextAlign(Paint.Align.CENTER);
+                        paint.setTextSize(Math.max(12,Math.min(r*.48f,28))); paint.setStyle(Paint.Style.FILL);
+                        canvas.drawText(TouchConfig.LABEL[i],x,y-(paint.ascent()+paint.descent())/2,paint);
+                    }
+                }
             }
             postInvalidateDelayed(33);
         }

@@ -5,5 +5,6 @@
 #define JNI_FALSE 0
 typedef unsigned char jboolean;
 typedef int jint;
+typedef float jfloat;
 typedef void* jclass;
 typedef void JNIEnv;

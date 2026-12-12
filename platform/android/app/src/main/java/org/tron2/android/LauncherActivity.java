@@ -42,6 +42,12 @@ public class LauncherActivity extends Activity {
     private Button mShare;
     private final Handler mUi = new Handler(Looper.getMainLooper());
 
+    private boolean russian() {
+        String lang=getSharedPreferences("launcher", MODE_PRIVATE).getString("language","auto");
+        return lang.equals("ru") || (lang.equals("auto") && Locale.getDefault().getLanguage().equals("ru"));
+    }
+    private String tr(String english,String russian) { return russian() ? russian : english; }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -74,8 +80,8 @@ public class LauncherActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Point the game at the folder of Tron 2.0 on this device. "
-                + "The files are copied into the app, once.");
+        subtitle.setText(tr("Point the game at the folder of Tron 2.0 on this device. The files are copied into the app, once.",
+                "Выберите папку с игрой Tron 2.0 на устройстве. Файлы будут скопированы в приложение один раз."));
         subtitle.setTextColor(Color.rgb(190, 200, 215));
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         subtitle.setGravity(Gravity.CENTER);
@@ -103,7 +109,7 @@ public class LauncherActivity extends Activity {
         root.addView(mDetail);
 
         mPick = new Button(this);
-        mPick.setText("Choose the folder of Tron 2.0");
+        mPick.setText(tr("Choose the folder of Tron 2.0", "Выбрать папку Tron 2.0"));
         mPick.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -114,8 +120,7 @@ public class LauncherActivity extends Activity {
                     startActivityForResult(intent, REQUEST_TREE);
                 } catch (android.content.ActivityNotFoundException e) {
                     // A device without a document provider: the paper trail is the log.
-                    setStatus("This device has no folder picker", "Install a file manager, or copy the "
-                            + "game with 'adb push' into " + GameData.folder(LauncherActivity.this));
+                    setStatus(tr("This device has no folder picker", "На устройстве нет выбора папки"), tr("Install a file manager, or copy the game with 'adb push' into ", "Установите файловый менеджер или скопируйте игру через adb push в ") + GameData.folder(LauncherActivity.this));
                 }
             }
         });
@@ -123,7 +128,7 @@ public class LauncherActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         mStart = new Button(this);
-        mStart.setText("Start the game");
+        mStart.setText(tr("Start the game", "Начать игру"));
         mStart.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -139,7 +144,7 @@ public class LauncherActivity extends Activity {
         // The log is the only thing that tells a developer what a phone did: the button is on the first
         // screen, in both states, and sends the report directly.
         mShare = new Button(this);
-        mShare.setText("Share log");
+        mShare.setText(tr("Share log", "Отправить отчёт"));
         mShare.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -151,6 +156,20 @@ public class LauncherActivity extends Activity {
         shareParams.topMargin = dp(8);
         root.addView(mShare, shareParams);
 
+        android.widget.Switch touch = new android.widget.Switch(this);
+        touch.setText(tr("Touch controls", "Сенсорное управление")); touch.setTextColor(Color.WHITE);
+        final TouchConfig config=new TouchConfig(this); touch.setChecked(config.enabled());
+        touch.setOnCheckedChangeListener((view,checked)->config.setEnabled(checked));
+        root.addView(touch);
+        Button edit=new Button(this); edit.setText(tr("Edit touch controls", "Настроить кнопки"));
+        edit.setOnClickListener(v->startActivity(new Intent(this,TouchEditorActivity.class))); root.addView(edit);
+        Button lang=new Button(this); lang.setText(tr("Language: English / Русский", "Язык: Русский / English"));
+        lang.setOnClickListener(v->{ getSharedPreferences("launcher",MODE_PRIVATE).edit().putString("language",russian()?"en":"ru").apply(); recreate(); });
+        root.addView(lang);
+        TextView guide=new TextView(this); guide.setTextColor(Color.LTGRAY);
+        guide.setText(tr("Tap videos or SKIP to skip. Number buttons select dialogue choices. Drag buttons in the editor; select one to resize or hide it.",
+            "Нажмите на видео или SKIP для пропуска. Цифры выбирают ответ. В редакторе перетаскивайте кнопки и выбирайте их для изменения размера и видимости."));
+        root.addView(guide);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.rgb(12, 16, 24));
         scroll.addView(root);
@@ -167,14 +186,15 @@ public class LauncherActivity extends Activity {
 
         List<String> missing = GameData.missing(dir);
         if (missing.isEmpty()) {
-            setStatus("The game data is ready", dir.toString());
-            mPick.setText("Replace the game data");
+            setStatus(tr("The game data is ready", "Файлы игры готовы"), dir.toString());
+            mPick.setText(tr("Replace the game data", "Заменить файлы игры"));
             mStart.setVisibility(View.VISIBLE);
             mPick.setVisibility(View.VISIBLE);
             return;
         }
         String hint = GameData.hint(missing);
-        setStatus("The game data is missing", "Not found in " + dir + ": "
+        if (hint != null && russian()) hint = "Нужна версия Tron 2.0 с обновлением 1.042: файлы GameDLL.rez и Gamep*.rez входят в это обновление.";
+        setStatus(tr("The game data is missing", "Файлы игры не найдены"), tr("Not found in ", "Не найдено в ") + dir + ": "
                 + GameData.describe(missing) + (hint == null ? "" : "\n\n" + hint));
         mPick.setVisibility(View.VISIBLE);
         mStart.setVisibility(View.GONE);
@@ -201,17 +221,16 @@ public class LauncherActivity extends Activity {
         // that the reason is old.
 
         if (fault == null) {
-            setStatus("The last start ended with an error", "The engine left no message. "
-                    + "Send the log: it holds what ran before the end.");
+            setStatus(tr("The last start ended with an error", "Последний запуск завершился ошибкой"), tr("The engine left no message. Send the log: it holds what ran before the end.", "Движок не оставил сообщение. Отправьте отчёт для диагностики."));
         } else {
             // The first line names the fault; the rest is the stack, which belongs in the report and
             // not on a phone screen.
             int end = fault.indexOf('\n');
             String first = end < 0 ? fault : fault.substring(0, end);
-            setStatus("The last start ended with an error", first
-                    + "\n\nSend the log: the button below writes it and opens the share sheet.");
+            setStatus(tr("The last start ended with an error", "Последний запуск завершился ошибкой"), first
+                    + tr("\n\nSend the log using the button below.", "\n\nОтправьте отчёт кнопкой ниже."));
         }
-        mShare.setText("Share log (the game crashed)");
+        mShare.setText(tr("Share log (the game crashed)", "Отправить отчёт о сбое"));
     }
 
     @Override
@@ -227,7 +246,7 @@ public class LauncherActivity extends Activity {
             return;
         }
         final android.net.Uri tree = data.getData();
-        setStatus("Copying the game", "This can take a few minutes: Tron 2.0 is about a gigabyte");
+        setStatus(tr("Copying the game", "Копирование игры"), tr("This can take a few minutes: Tron 2.0 is about a gigabyte", "Это может занять несколько минут: размер игры около гигабайта"));
         mPick.setVisibility(View.GONE);
         mStart.setVisibility(View.GONE);
         mProgress.setVisibility(View.VISIBLE);
@@ -266,7 +285,7 @@ public class LauncherActivity extends Activity {
                         @Override
                         public void run() {
                             mProgress.setVisibility(View.GONE);
-                            setStatus("The copy did not finish", e.getMessage());
+                            setStatus(tr("The copy did not finish", "Копирование не завершено"), e.getMessage());
                             mPick.setVisibility(View.VISIBLE);
                         }
                     });
@@ -280,9 +299,9 @@ public class LauncherActivity extends Activity {
             TronLog.share(this);
         } catch (IOException e) {
             Log.e(TAG, "Cannot build the log", e);
-            setStatus("Cannot read the log", e.getMessage());
+            setStatus(tr("Cannot read the log", "Не удалось прочитать отчёт"), e.getMessage());
         } catch (android.content.ActivityNotFoundException e) {
-            setStatus("No app to send the log with", "The log is written to " + getCacheDir());
+            setStatus(tr("No app to send the log with", "Нет приложения для отправки отчёта"), tr("The log is written to ", "Отчёт сохранён в ") + getCacheDir());
         }
     }
 

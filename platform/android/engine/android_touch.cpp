@@ -8,12 +8,37 @@
 #include <cstring>
 #include <vector>
 #include <jni.h>
+#include <mutex>
 #include "../../../game/shared/CommandIDs.h"
 
 extern int32_t g_CV_CursorCenter;
 namespace {
 using namespace TouchLayout;
-enum Kind { Menu, Stick, Look, Button, Pause };
+enum Kind { Menu, Stick, Look, Button, Pause, Skip };
+struct Control { float x,y,r; bool enabled; }; // x<0 is an offset from the right edge
+constexpr unsigned count=21;
+Control controls[count] = {
+ { .24f,.73f,.20f,true }, {-.18f,.66f,.125f,true}, {-.43f,.80f,.095f,true},
+ {-.43f,.55f,.095f,true}, {-.18f,.39f,.085f,true}, {-.14f,.16f,.10f,true},
+ {-.64f,.83f,.075f,true}, {-.64f,.63f,.075f,true}, {-.85f,.82f,.07f,true},
+ {-.85f,.65f,.07f,true}, {-.64f,.18f,.075f,true},
+ { .55f,.16f,.055f,true}, { .69f,.16f,.055f,true}, { .83f,.16f,.055f,true},
+ { .97f,.16f,.055f,true}, {1.11f,.16f,.055f,true}, {1.25f,.16f,.055f,true},
+ {-.42f,.18f,.075f,true}, {-.85f,.48f,.07f,true}, {-.64f,.40f,.07f,true},
+ { .45f,.32f,.065f,true}
+};
+std::mutex configMutex;
+Control requested[count];
+bool configPending=false, touchEnabled=true, requestedEnabled=true;
+bool applyConfig() {
+    std::lock_guard<std::mutex> lock(configMutex);
+    if (!configPending) return false;
+    std::memcpy(controls,requested,sizeof(controls)); touchEnabled=requestedEnabled; configPending=false;
+    return true;
+}
+float controlX(const Control &c, float aspect) { return c.x<0 ? aspect+c.x : c.x; }
+unsigned controlBit(unsigned i) { return 1u << (i+3); }
+
 struct Finger { SDL_FingerID id; Kind kind; unsigned action; float x, y; };
 std::vector<Finger> fingers;
 std::vector<SDL_Event> pending;
@@ -28,8 +53,8 @@ void setAction(unsigned bit, bool down) {
     else held &= ~bit;
 }
 void updateStick(float x, float y) {
-    float dx = (x * width / height - stickX) / stickRadius;
-    float dy = (y - stickY) / stickRadius;
+    float dx = (x * width / height - controlX(controls[0], float(width)/height)) / controls[0].r;
+    float dy = (y - controls[0].y) / controls[0].r;
     float len = std::sqrt(dx*dx+dy*dy);
     if (len > 1) { dx /= len; dy /= len; }
     const unsigned mask = stick(dx,dy);
@@ -55,29 +80,34 @@ void release(const Finger &f) {
     else if (f.kind == Stick) {
         for (unsigned bit : {Forward, Back, Left, Right}) setAction(bit, false);
         stickX1000.store(0); stickY1000.store(0);
-    } else if (f.kind == Button) setAction(f.action, false);
-    else if (f.kind == Pause) key(SDL_SCANCODE_ESCAPE,false);
+    } else if (f.kind == Button) {
+        bool other=false; for (const Finger &p : fingers) if (p.id!=f.id && p.kind==Button && p.action==f.action) other=true;
+        if (!other) setAction(f.action, false);
+    } else if (f.kind == Pause) key(SDL_SCANCODE_ESCAPE,false);
+    else if (f.kind == Skip) key(SDL_SCANCODE_SPACE,false);
 }
 void releaseAll() { for (const Finger &f : fingers) release(f); fingers.clear(); held=latched=0; }
 void down(const SDL_TouchFingerEvent &e) {
-    if (width<=0 || height<=0) return;
+    if (width<=0 || height<=0 || !touchEnabled) return;
     float x=e.x*width/height, y=e.y, aspect=float(width)/height;
     Finger f{e.fingerId, Look, 0, e.x, e.y};
-    if (!gameplay()) {
+    if (!gameplay() && controls[20].enabled && circle(x,y,controlX(controls[20],aspect),controls[20].y,controls[20].r)) {
+        f.kind=Skip; key(SDL_SCANCODE_SPACE,true);
+    } else if (!gameplay()) {
         // A second menu finger must not release the first one's click.
         for (const Finger &existing : fingers) if (existing.kind == Menu) return;
         f.kind=Menu; mouse(e.x,e.y,SDL_MOUSEMOTION); mouse(e.x,e.y,SDL_MOUSEBUTTONDOWN);
-    } else if (circle(x,y,stickX,stickY,stickRadius*1.2f)) {
+    } else if (controls[0].enabled && circle(x,y,controlX(controls[0],aspect),controls[0].y,controls[0].r*1.2f)) {
         for (const Finger &existing : fingers) if (existing.kind == Stick) return;
         f.kind=Stick; updateStick(e.x,e.y);
-    } else if (circle(x,y,aspect-0.14f,0.16f,0.10f)) {
-        f.kind=Pause; key(SDL_SCANCODE_ESCAPE,true);
     } else {
-        struct Target { float fromRight, y, radius; unsigned action; };
-        const Target buttons[]={{0.18f,0.66f,0.125f,Fire}, {0.43f,0.80f,0.095f,Jump},
-                                {0.43f,0.55f,0.095f,Use}, {0.18f,0.39f,0.085f,Reload}};
-        for (const Target &b: buttons) if (circle(x,y,aspect-b.fromRight,b.y,b.radius)) {
-            f.kind=Button; f.action=b.action; setAction(b.action,true); break;
+        for (unsigned i=1; i<count; ++i) {
+            const Control &c=controls[i];
+            if (!c.enabled || !circle(x,y,controlX(c,aspect),c.y,c.r)) continue;
+            if (i==5) { f.kind=Pause; key(SDL_SCANCODE_ESCAPE,true); }
+            else if (i==20) { f.kind=Skip; key(SDL_SCANCODE_SPACE,true); }
+            else { f.kind=Button; f.action=controlBit(i); setAction(f.action,true); }
+            break;
         }
     }
     fingers.push_back(f);
@@ -106,10 +136,11 @@ extern "C" void lt_android_touch_init() { SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENT
 extern "C" void lt_android_touch_event(const SDL_Event *e) { event(e); }
 extern "C" void lt_android_touch_update(SDL_Window *window) {
     if (window) SDL_GetWindowSize(window,&width,&height);
+    if (applyConfig()) releaseAll();
     bool active=gameplay();
     static bool last=false;
     if (active!=last) { releaseAll(); last=active; fprintf(stderr,"LTTOUCH: mode=%s %dx%d\n",active?"game":"menu",width,height); }
-    show.store(active,std::memory_order_relaxed);
+    show.store(active && touchEnabled,std::memory_order_relaxed);
 }
 extern "C" void lt_android_touch_pump() {
     for (SDL_Event &e:pending) SDL_PushEvent(&e);
@@ -119,8 +150,16 @@ extern "C" void lt_android_touch_actions(uint8_t *actions) {
     unsigned active=held|latched; latched=0;
     struct Mapping { unsigned bit; int command; };
     const Mapping map[]={{Forward,COMMAND_ID_FORWARD},{Back,COMMAND_ID_REVERSE},{Left,COMMAND_ID_STRAFE_LEFT},
-        {Right,COMMAND_ID_STRAFE_RIGHT},{Fire,COMMAND_ID_FIRING},{Jump,COMMAND_ID_JUMP},
-        {Use,COMMAND_ID_ACTIVATE},{Reload,COMMAND_ID_RELOAD}};
+        {Right,COMMAND_ID_STRAFE_RIGHT},{controlBit(1),COMMAND_ID_FIRING},{controlBit(2),COMMAND_ID_JUMP},
+        {controlBit(3),COMMAND_ID_ACTIVATE},{controlBit(4),COMMAND_ID_RELOAD},
+        {controlBit(6),COMMAND_ID_DUCK},{controlBit(7),COMMAND_ID_DEFEND},
+        {controlBit(8),COMMAND_ID_PREV_WEAPON},{controlBit(9),COMMAND_ID_NEXT_WEAPON},
+        {controlBit(10),COMMAND_ID_SUBROUTINE_MENU},
+        {controlBit(11),COMMAND_ID_CHOOSE_1},{controlBit(12),COMMAND_ID_CHOOSE_2},
+        {controlBit(13),COMMAND_ID_CHOOSE_3},{controlBit(14),COMMAND_ID_CHOOSE_4},
+        {controlBit(15),COMMAND_ID_CHOOSE_5},{controlBit(16),COMMAND_ID_CHOOSE_6},
+        {controlBit(17),COMMAND_ID_VIEW_EMAIL},{controlBit(18),COMMAND_ID_ZOOM_IN},
+        {controlBit(19),COMMAND_ID_TOGGLE_LC_CAMERA}};
     for (const Mapping &m:map) if (active&m.bit) actions[m.command]=1;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_nativeShowControls(JNIEnv *,jclass) {
@@ -128,3 +167,14 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_native
 }
 extern "C" JNIEXPORT jint JNICALL Java_org_tron2_android_TronActivity_nativeStickX(JNIEnv *,jclass) { return stickX1000.load(); }
 extern "C" JNIEXPORT jint JNICALL Java_org_tron2_android_TronActivity_nativeStickY(JNIEnv *,jclass) { return stickY1000.load(); }
+
+// Configuration is published in one transaction so input never sees a partial layout.
+extern "C" JNIEXPORT void JNICALL Java_org_tron2_android_TronActivity_nativeSetControl(JNIEnv *,jclass,jint index,jfloat x,jfloat y,jfloat r,jboolean enabled) {
+    if (index < 0 || index >= int(count) || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(r) || r < .03f || r > .35f || y < 0 || y > 1 || x < -4 || x > 4) return;
+    std::lock_guard<std::mutex> lock(configMutex);
+    requested[index]={x,y,r,enabled==JNI_TRUE};
+}
+extern "C" JNIEXPORT void JNICALL Java_org_tron2_android_TronActivity_nativeApplyControls(JNIEnv *,jclass,jboolean enabled) {
+    std::lock_guard<std::mutex> lock(configMutex);
+    requestedEnabled=enabled==JNI_TRUE; configPending=true;
+}
