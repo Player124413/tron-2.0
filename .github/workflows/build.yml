@@ -133,23 +133,19 @@ jobs:
             echo "::error title=gradle/native tail::$(tail -c 3000 "$RUNNER_TEMP/build.log" | tr '\n' '|' | tr -d '\r')"
           fi
           exit $status
-      # Temporary: map the offsets in the 5b60093 Android crash report to the
-      # corresponding native functions. Only workflow code differs from that build.
-      - name: Symbolize reported Android crash
+      - name: Preserve unstripped Android symbols
         run: |
-          tool="$ANDROID_HOME/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-addr2line"
+          mkdir -p "$RUNNER_TEMP/android-symbols"
           for lib in libmain.so libCShell.so libClientFx.so; do
             file=$(find platform/android/app/build/intermediates/cxx -type f -path '*/arm64-v8a/*' -name "$lib" -print -quit)
             [ -n "$file" ] || { echo "::error::No unstripped $lib"; exit 1; }
-            case "$lib" in
-              libmain.so) offsets='0x8339f4 0x833118 0x830f34 0x830d78 0x8313f8 0x831d4c 0x5f2ac4 0x510974 0x5109f4 0x5b17b0 0x5b1de8 0x5b254c 0x4f46d8 0x4ea09c 0x5b3cfc' ;;
-              libCShell.so) offsets='0x4fece0 0x501408 0x4ff354 0x501a08 0x56f6e4' ;;
-              *) offsets='0x82160' ;;
-            esac
-            echo "Binary $file"
-            "$tool" -a -C -f -e "$file" $offsets | tee "$RUNNER_TEMP/$lib.symbols"
-            echo "::warning title=$lib crash frames::$(tr '\n' '|' < "$RUNNER_TEMP/$lib.symbols")"
+            cp "$file" "$RUNNER_TEMP/android-symbols/$lib"
           done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-arm64-native-symbols
+          path: ${{ runner.temp }}/android-symbols/
+          retention-days: 14
       - name: Test Android texture loading and touch events
         run: |
           TEST_CXXFLAGS="-fsanitize=address -fno-omit-frame-pointer" tests/android/test-dxt.sh

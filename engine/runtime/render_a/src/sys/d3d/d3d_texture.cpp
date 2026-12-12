@@ -62,7 +62,8 @@ bool d3d_TransferTexture(RTexture* pTexture, TextureData* pTextureData)
 
 	BPPIdent SrcBPP						= pTextureData->m_Header.GetBPPIdent();
 
-	if (iRTextureMipLevels > pTextureData->m_Header.m_nMipmaps)
+	if (pTexture->m_iStartMipmap >= pTextureData->m_Header.m_nMipmaps ||
+		iRTextureMipLevels > pTextureData->m_Header.m_nMipmaps - pTexture->m_iStartMipmap)
 	{
 		// Check stuff...
 		AddDebugMessage(1, "d3d_TransferTexture: mipmap count is invalid!"); return false;
@@ -399,36 +400,20 @@ struct tex {
 };
 
 #ifdef __ANDROID__
-// On phones without S3TC, the target is uncompressed. Copying a DXT block into it
-// produces corrupt or invisible textures. Decode into a padded buffer for sub-4px mips.
+// The source system copy and GPU surface can have different pixel formats.
 bool copyAndroidTexture(const tex &t, uint8 *source, const D3DSURFACE_DESC &desc, const D3DLOCKED_RECT &locked)
 {
-    if (!t.srcFormat->IsCompressed() || t.D3DSrcFormat == D3DFMT_DXT1 ||
-        t.D3DSrcFormat == D3DFMT_DXT3 || t.D3DSrcFormat == D3DFMT_DXT5) {
-        memcpy(locked.pBits, source, t.pSrcMip->m_dataSize);
-        return true;
-    }
     PFormat destFormat;
-    if (!d3d_D3DFormatToPFormat(desc.Format, &destFormat)) return false;
-    const unsigned w=t.pSrcMip->m_Width, h=t.pSrcMip->m_Height;
-    const unsigned paddedW=(w+3)&~3u, paddedH=(h+3)&~3u;
-    const unsigned blockSize=t.srcFormat->GetType()==BPP_S3TC_DXT1 ? 8 : 16;
-    const unsigned required=(paddedW/4)*(paddedH/4)*blockSize;
-    if (t.pSrcMip->m_dataSize < (int)required) {
-        // Some retail DTX files store no complete last block. Never read the next mip.
-        for (unsigned y=0; y<h; ++y) memset((uint8*)locked.pBits+y*locked.Pitch, 0, w*destFormat.GetBytesPerPixel());
-        return true;
-    }
-    const unsigned pitch=paddedW*destFormat.GetBytesPerPixel();
-    std::vector<uint8> pixels(pitch*paddedH);
-    FMConvertRequest req;
-    req.m_pSrcFormat=t.srcFormat; req.m_pSrc=source;
-    req.m_pDestFormat=&destFormat; req.m_pDest=pixels.data(); req.m_DestPitch=pitch;
-    req.m_Width=paddedW; req.m_Height=paddedH;
-    if (g_FormatMgr.ConvertPixels(&req)!=LT_OK) return false;
-    for (unsigned y=0; y<h; ++y)
-        memcpy((uint8*)locked.pBits+y*locked.Pitch, pixels.data()+y*pitch, w*destFormat.GetBytesPerPixel());
-    return true;
+    if (t.pSrcMip->m_dataSize < 0 || locked.Pitch <= 0 ||
+        !d3d_D3DFormatToPFormat(desc.Format, &destFormat)) return false;
+    bool ok = AndroidUploadTexture(g_FormatMgr, source, size_t(t.pSrcMip->m_dataSize), *t.srcFormat,
+        t.pSrcMip->m_Width, t.pSrcMip->m_Height, static_cast<uint8*>(locked.pBits),
+        size_t(locked.Pitch), destFormat, desc.Width, desc.Height);
+    if (!ok)
+        AddDebugMessage(1, "Android texture upload rejected: %ux%u src format %d size %d, dest %ux%u format %d pitch %d",
+            t.pSrcMip->m_Width, t.pSrcMip->m_Height, (int)t.srcFormat->GetType(), t.pSrcMip->m_dataSize,
+            desc.Width, desc.Height, (int)desc.Format, (int)locked.Pitch);
+    return ok;
 }
 #endif
 
@@ -443,6 +428,9 @@ struct norm_tex : public tex {
 HRESULT copyCubeTexture(const cube_tex& t )
 {
 	D3DLOCKED_RECT LockedRect;
+#ifdef __ANDROID__
+    if (!t.pSrcMip->m_Data || t.pSrcMip->m_dataSize < 0) return E_FAIL;
+#endif
 	uint8* pSrcData = t.pSrcMip->m_Data + (t.i * t.pSrcMip->m_dataSize);
 	RECT SrcRect;
 	SrcRect.left	= 0;

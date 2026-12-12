@@ -56,3 +56,47 @@ inline bool AndroidConvertTexture(FormatMgr &manager, const uint8 *source, PForm
     }
     return true;
 }
+
+// Copy a system-memory mip to a locked GLES surface. System-copy flags may
+// retain a 32-bit source even when the GPU surface was allocated as 16-bit.
+// Treat the source format and the actual surface format independently.
+inline bool AndroidUploadTexture(FormatMgr &manager, const uint8 *source, size_t sourceSize,
+                                 PFormat &src, uint32 width, uint32 height,
+                                 uint8 *dest, size_t destPitch, PFormat &dst,
+                                 uint32 destWidth, uint32 destHeight)
+{
+    if (!source || !dest || !width || !height || width > destWidth || height > destHeight)
+        return false;
+    if (dst.IsCompressed()) {
+        if (src.GetType() != dst.GetType()) return false;
+        const size_t blockBytes = src.GetType() == BPP_S3TC_DXT1 ? 8 : 16;
+        const size_t rowBytes = ((size_t(width) + 3) / 4) * blockBytes;
+        const size_t rows = (size_t(height) + 3) / 4;
+        if (rowBytes > destPitch) return false;
+        // Incomplete legacy mips cannot be decoded as full blocks.
+        for (size_t y = 0; y < rows; ++y) {
+            std::memset(dest + y * destPitch, 0, rowBytes);
+            if (y * rowBytes + rowBytes <= sourceSize)
+                std::memcpy(dest + y * destPitch, source + y * rowBytes, rowBytes);
+        }
+        return true;
+    }
+    const size_t bytes = dst.GetBytesPerPixel();
+    if (!bytes || size_t(width) * bytes > destPitch) return false;
+    const size_t needed = src.IsCompressed()
+        ? size_t(CalcImageSize(src.GetType(), width, height))
+        : size_t(width) * height * src.GetBytesPerPixel();
+    if ((!src.IsCompressed() && !needed) || sourceSize < needed) return false;
+    if (!src.IsCompressed() && src.IsSameFormat(&dst)) {
+        const size_t rowBytes = size_t(width) * bytes;
+        for (size_t y = 0; y < height; ++y)
+            std::memcpy(dest + y * destPitch, source + y * rowBytes, rowBytes);
+        return true;
+    }
+    std::vector<uint8> pixels(size_t(width) * height * bytes);
+    if (!AndroidConvertTexture(manager, source, src, width, height, pixels.data(), dst, width, height))
+        return false;
+    for (size_t y = 0; y < height; ++y)
+        std::memcpy(dest + y * destPitch, pixels.data() + y * width * bytes, size_t(width) * bytes);
+    return true;
+}
