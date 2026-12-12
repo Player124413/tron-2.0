@@ -86,6 +86,18 @@ public class TronActivity extends SDLActivity {
         super.onCreate(savedInstanceState);
     }
 
+    /**
+     * A start that is still alive after twenty seconds is a start that worked: the engine loop is
+     * running, so the fault of an older run stops being the answer to "what went wrong".
+     */
+    private final Runnable mClearOldFault = new Runnable() {
+        @Override
+        public void run() {
+            LauncherActivity.clearFaultFlag(TronActivity.this);
+            Log.i(TAG, "The engine is up: the old fault is cleared");
+        }
+    };
+
     @Override
     protected void onResume() {
         if (mStartupError != null) {
@@ -97,6 +109,13 @@ public class TronActivity extends SDLActivity {
             return;
         }
         super.onResume();
+        getWindow().getDecorView().postDelayed(mClearOldFault, 20000);
+    }
+
+    @Override
+    protected void onPause() {
+        getWindow().getDecorView().removeCallbacks(mClearOldFault);
+        super.onPause();
     }
 
     /** Shows the reason on the device: a native exit has no message of its own. */

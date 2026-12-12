@@ -14,6 +14,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.util.List;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -67,6 +68,19 @@ final class TronLog {
             }
         }
         sb.append('\n');
+
+        // The reason is the first thing that a person needs, so it comes right after the state of the
+        // data. Without it a report is a page of "Data ready: yes" and nothing else.
+        List<String> fault = lastFaultLines(new File(dir, ENGINE_LOG));
+        if (fault.isEmpty()) {
+            sb.append("Last error: none recorded\n\n");
+        } else {
+            sb.append("Last error:\n");
+            for (String line : fault) {
+                sb.append(line).append('\n');
+            }
+            sb.append('\n');
+        }
         return sb.toString();
     }
 
@@ -86,6 +100,24 @@ final class TronLog {
         }
         Log.i(TAG, "Report written to " + out + " (" + out.length() + " bytes)");
         return out;
+    }
+
+    /** The first lines of the report, for the body of the message. */
+    private static String readHead(File report) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(report), "UTF-8"));
+        try {
+            int n = 0;
+            String line = reader.readLine();
+            while (line != null && n < 60) {
+                sb.append(line).append('\n');
+                line = reader.readLine();
+                n++;
+            }
+        } finally {
+            reader.close();
+        }
+        return sb.toString();
     }
 
     private static void appendLog(OutputStream os, File log, String title) throws IOException {
@@ -115,36 +147,42 @@ final class TronLog {
      * tells a player who left the game from a run that fell over.
      */
     static String lastFault(File log) {
-        String found = null;
+        List<String> lines = lastFaultLines(log);
+        return lines.isEmpty() ? null : lines.get(0);
+    }
+
+    /**
+     * Every line of the last fault of a run, or an empty list when the log ends without one.
+     *
+     * A fault of the engine is one line; a fault of the Java side runs on over the frames of its stack,
+     * which start with two spaces. Only the last block is kept: a report is of the run that just ended.
+     */
+    static List<String> lastFaultLines(File log) {
+        List<String> block = new java.util.ArrayList<String>();
+        List<String> last = new java.util.ArrayList<String>();
         BufferedReader reader = null;
         try {
             reader = new BufferedReader(new InputStreamReader(new FileInputStream(log), "UTF-8"));
-            StringBuilder block = new StringBuilder();
-            boolean inBlock = false;
             String line = reader.readLine();
             while (line != null) {
                 if (line.startsWith("LTCRASH ")) {
-                    // A block of a Java fault runs on over the lines that start with two spaces. Keep
-                    // the last block: the report is of the run that just ended.
-                    block.setLength(0);
-                    block.append(line);
-                    inBlock = true;
-                } else if (inBlock) {
-                    if (line.startsWith("  ")) {
-                        block.append('\n').append(line);
-                    } else {
-                        found = block.toString();
-                        inBlock = false;
-                    }
+                    last = new java.util.ArrayList<String>(block);
+                    block.clear();
+                    block.add(line);
+                } else if (!block.isEmpty() && line.startsWith("  ")) {
+                    block.add(line);
+                } else if (!block.isEmpty()) {
+                    last = new java.util.ArrayList<String>(block);
+                    block.clear();
                 }
                 line = reader.readLine();
             }
-            if (inBlock) {
-                found = block.toString();
+            if (!block.isEmpty()) {
+                last = block;
             }
         } catch (IOException e) {
             Log.w(TAG, "Cannot read " + log + ": " + e.getMessage());
-            return null;
+            return new java.util.ArrayList<String>();
         } finally {
             if (reader != null) {
                 try {
@@ -154,7 +192,7 @@ final class TronLog {
                 }
             }
         }
-        return found;
+        return last;
     }
 
     /**
@@ -214,7 +252,9 @@ final class TronLog {
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_STREAM, uri);
         send.putExtra(Intent.EXTRA_SUBJECT, "Tron 2.0 for Android: log");
-        send.putExtra(Intent.EXTRA_TEXT, header(activity));
+        // The body carries the head of the report as well: a person who reads the message before the
+        // attachment sees the reason without opening anything.
+        send.putExtra(Intent.EXTRA_TEXT, readHead(report));
         send.setClipData(ClipData.newRawUri("log", uri));
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         activity.startActivity(Intent.createChooser(send, "Send the log"));

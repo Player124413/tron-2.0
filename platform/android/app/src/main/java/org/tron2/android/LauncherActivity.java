@@ -196,8 +196,9 @@ public class LauncherActivity extends Activity {
         if (fault == null && !flag.exists()) {
             return;
         }
-        // One report per crash: the screen keeps the reason, and the next visit asks again.
-        flag.delete();
+        // The flag is cleared by a successful start, not here: the screen keeps the reason across a
+        // rotation and across the visit that sends the report, and a start that works is what says
+        // that the reason is old.
 
         if (fault == null) {
             setStatus("The last start ended with an error", "The engine left no message. "
@@ -283,6 +284,11 @@ public class LauncherActivity extends Activity {
         } catch (android.content.ActivityNotFoundException e) {
             setStatus("No app to send the log with", "The log is written to " + getCacheDir());
         }
+    }
+
+    /** Called by TronActivity when the engine gets as far as its loop: the old fault is history. */
+    static void clearFaultFlag(Activity activity) {
+        new File(GameData.folder(activity), TronApp.CRASH_FLAG).delete();
     }
 
     private void setStatus(String status, String detail) {

@@ -114,11 +114,15 @@ if(NOT EXISTS "${_sdl2_stamp}")
     PATTERNS "SDL-release-${_sdl2_version}/*")
   # The audio and the joystick of SDL stay on: the OpenAL backend reads the audio device itself, but
   # SDL's timer, event and video subsystems run the app, and the gamepad path of the engine is SDL's.
+  # SDL_HIDAPI stays on as well, and not for the controllers: SDLActivity creates a HIDDeviceManager in
+  # its onCreate and that class calls five native methods that src/hidapi/android/hid.cpp defines. With
+  # SDL_HIDAPI=OFF the file is not compiled, the class throws UnsatisfiedLinkError before the engine
+  # runs, and the app closes on the launcher screen.
   lt_android_build(SDL2 "${ANDROID_DEPS_DIR}/sdl2-src/SDL-release-${_sdl2_version}"
     "${_abi_dir}/sdl2-build" "${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log"
     "-DCMAKE_INSTALL_PREFIX=${_sdl2_prefix}"
     "-DSDL_SHARED=ON" "-DSDL_STATIC=OFF" "-DSDL_TEST=OFF"
-    "-DSDL_HIDAPI=OFF" "-DSDL_LIBUDEV=OFF" "-DSDL_WAYLAND=OFF" "-DSDL_KMSDRM=OFF")
+    "-DSDL_LIBUDEV=OFF" "-DSDL_WAYLAND=OFF" "-DSDL_KMSDRM=OFF")
   lt_android_run("${ANDROID_DEPS_DIR}/sdl2-${ANDROID_ABI}.log" _out _r
     "${CMAKE_COMMAND}" --install "${_abi_dir}/sdl2-build" --prefix "${_sdl2_prefix}")
   if(NOT _r EQUAL 0)
