@@ -47,7 +47,8 @@ jobs:
         env:
           RELEASE_STEP: finish
           # The step that writes the notes lists the archives of the release, so it names them.
-          RELEASE_TARGETS: macos-arm64 linux-x86_64 linux-arm64 appimage-x86_64 appimage-arm64 web android-arm64
+          # The workflow builds the APK only: the release carries the Android package.
+          RELEASE_TARGETS: android-arm64
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends squashfs-tools >/dev/null
           tools/release/make-release.sh "$VERSION"
@@ -63,4 +64,4 @@ jobs:
           cd "dist/$VERSION"
           gh release create "$VERSION" --draft --target "$GITHUB_SHA" \
             --title "Tron 2.0 port $VERSION" --notes-file RELEASE_NOTES.md \
-            ./*.zip ./*.tar.gz ./*.AppImage ./*.apk SHA256SUMS
+            ./*.apk SHA256SUMS
