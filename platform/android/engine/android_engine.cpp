@@ -42,6 +42,10 @@ const char *g_pszAndroidCacheDir = nullptr;
 // ended in a native fault is still there on the next start.
 const char *g_pszAndroidLogFile = nullptr;
 
+// Set when the redirect of the first statement of main() worked: the later startup must not open the
+// file a second time and start the log with a second banner.
+static bool g_bLogReady = false;
+
 static void LTAndroidLog(int nPriority, const char *pMessage)
 {
 #if defined(__ANDROID__)
@@ -89,6 +93,7 @@ static void LTAndroidRedirectOutput(const char *pDataFolder)
     char acMessage[600];
     snprintf(acMessage, sizeof(acMessage), "Output of the engine: %s", acNew);
     LTAndroidLog(ANDROID_LOG_INFO, acMessage);
+    g_bLogReady = true;
 
 }
 
@@ -129,6 +134,11 @@ extern "C" void lt_android_early_log()
         LTAndroidRedirectOutput(pData);
         LTAndroidBanner();
     }
+    else
+    {
+        // The JNI of SDL was not ready after all: the startup opens the file once it knows the folder.
+        LTAndroidLog(ANDROID_LOG_WARN, "No folder yet for the log: the engine startup will open it");
+    }
 #endif
 }
 
@@ -147,6 +157,18 @@ extern "C" void lt_android_engine_startup()
     else
     {
         LTAndroidLog(ANDROID_LOG_ERROR, "SDL gave no data folder: the engine starts where the process did");
+    }
+
+    // The log: the early attempt of main() uses the folder that SDL hands out, and this is the one that
+    // runs for certain, after chdir. When both run, the second one only appends.
+    if (!g_bLogReady)
+    {
+        char acHere[512];
+        if (getcwd(acHere, sizeof(acHere)))
+        {
+            LTAndroidRedirectOutput(acHere);
+            LTAndroidBanner();
+        }
     }
 
     // The cache folder: an inner folder of the data folder, so it goes away with the app.
