@@ -41,10 +41,10 @@ reads the retail data from `/game`; set `TRON_GAME_DIR` to the folder of your co
 
 | Variable | Effect |
 |---|---|
-| `TRON_GAME_DIR` | The retail folder (default `/game`). Its `*.rez`, `Movies/`, `autoexec.cfg` and `Profiles/` go into the package. |
+| `TRON_GAME_DIR` | The retail folder (default `/game`). Its `*.rez`, `Movies/`, `autoexec.cfg` and `Profiles/` go into the package. Optional: without the data the package starts into the launcher, which copies the folder that the player picks on the phone. |
 | `TRON_ANDROID_ABI` | The ABI (default `arm64-v8a`). A release can cut the list with `-PabiFilters`. |
 | `TRON_ANDROID_VERSION` | The version of the package (default: the short git commit). |
-| `TRON_NO_RETAIL=1` | A package with the engine and the modules only. It starts and stops: a test of the build. |
+| `TRON_NO_RETAIL=1` | A package with the engine and the modules only, for a test of the build. It starts into the launcher, which then asks for the data on the phone. |
 | `ANDROID_DEPS_DIR` | Where the dependencies are built (default `platform/android/app/.deps`). |
 
 Other arguments: `--no-native` packages the last native build, `--install` also installs the APK on
@@ -54,6 +54,27 @@ Under the hood, gradle builds the native part through CMake:
 `platform/android/app/build.gradle` points at the top-level `CMakeLists.txt` of the repository, whose
 `ANDROID` branch takes the platform code. The Android build uses one build description with the
 desktop builds; there is no second copy of the source list.
+
+## The data on the phone
+
+The build does not need the retail data. A package without it holds the engine and the modules, and
+the icon opens `LauncherActivity`, which asks for the folder of Tron 2.0 with the document picker of
+the system (`ACTION_OPEN_DOCUMENT_TREE`: no storage permission, any folder, an SD card or a cloud
+drive). The whole folder is copied into the internal folder of the app with a progress line, the
+archives are checked, and the game starts. A package that was built with `TRON_GAME_DIR` carries the
+data and the launcher confirms it in a second, then starts the game.
+
+`GameData.java` holds what both activities use: the names of the files that the client opens, the copy
+of a picked tree and of the assets, and the rename that a folder of Windows needs: `Engine.REZ` becomes
+`engine.rez`, because the engine asks for that spelling and a phone is case sensitive.
+
+Without a folder picker (a device with no document provider) the files can be pushed with a cable into
+the folder of the app:
+
+```sh
+adb push /path/to/Tron2.0/. /data/local/tmp/tron
+adb shell run-as org.tron2.android cp -r /data/local/tmp/tron/. files/
+```
 
 The staging step matters. The engine, the game modules and SDL2 have to sit in the native library
 folder of the package: Android refuses to `dlopen` a library from anywhere else, and only by a name
