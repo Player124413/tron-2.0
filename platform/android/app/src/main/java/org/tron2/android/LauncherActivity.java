@@ -40,6 +40,7 @@ public class LauncherActivity extends Activity {
     private Button mPick;
     private Button mStart;
     private Button mShare;
+    private Button mTouch;
     private final Handler mUi = new Handler(Looper.getMainLooper());
 
     private boolean russian() {
@@ -58,6 +59,7 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        updateTouchButton();
         refresh();
         checkLastGameExit();
     }
@@ -127,13 +129,17 @@ public class LauncherActivity extends Activity {
         root.addView(mPick, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        android.widget.Switch touch = new android.widget.Switch(this);
-        touch.setText(tr("Enable touch controls", "Включить сенсорное управление")); touch.setTextColor(Color.WHITE);
-        final TouchConfig config=new TouchConfig(this); touch.setChecked(config.enabled());
-        touch.setOnCheckedChangeListener((view,checked)->config.setEnabled(checked));
-        touch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        touch.setPadding(dp(8),dp(10),dp(8),dp(10));
-        root.addView(touch, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // Some vendor themes render a Switch without a visible track. A full-width
+        // button keeps both the current state and the action readable on every theme.
+        mTouch = new Button(this);
+        updateTouchButton();
+        mTouch.setOnClickListener(v -> {
+            TouchConfig config = new TouchConfig(this);
+            config.setEnabled(!config.enabled());
+            updateTouchButton();
+        });
+        root.addView(mTouch, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         mStart = new Button(this);
         mStart.setText(tr("Start the game", "Начать игру"));
@@ -177,6 +183,14 @@ public class LauncherActivity extends Activity {
         scroll.setBackgroundColor(Color.rgb(12, 16, 24));
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+    private void updateTouchButton() {
+        if (mTouch == null) return;
+        boolean enabled = new TouchConfig(this).enabled();
+        mTouch.setText(enabled
+                ? tr("Touch controls: ON — tap to turn off", "Сенсорное управление: ВКЛ — нажмите, чтобы отключить")
+                : tr("Touch controls: OFF — tap to turn on", "Сенсорное управление: ВЫКЛ — нажмите, чтобы включить"));
     }
 
     /** The state of the folder: either the game can start, or the screen says what is missing. */
