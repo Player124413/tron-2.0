@@ -223,3 +223,22 @@ Three things of the job are not obvious, and each of them breaks the build when 
   `yes | sdkmanager --licenses` and names its packages itself.
 - **The CMake version is exact.** AGP installs the package `cmake;<version>`, so `3.22.1` works and a
   range such as `3.22.1+` names a package that does not exist.
+- **The third-party versions follow that CMake.** AGP hands the tree CMake 3.22.1, and OpenAL Soft
+  1.25 links the fmt object library of its static build through a generator expression that arrived in
+  CMake 3.26. The dependency is 1.24.1 for that reason, which asks for 3.13 and C++17 and builds with
+  the same flags; raising it again raises the CMake of the SDK first.
+- **Configure strings are not shell.** `--host=$(uname -m)-linux-android` reached the configure of
+  mpg123 as it stands, the shell of the configure split it into several words and `config.sub` stopped
+  with "too many arguments". The triplet follows the ABI, and `CC` is the `<triplet><api>-clang`
+  wrapper of the NDK, because the bare `clang` of the toolchain file compiles for the host of the
+  runner. `--with-cpu` takes a decoder pack of mpg123 (`aarch64`, `arm_fpu`), not a name of the NDK.
+- **The makefile of mpg123 needs make.** `CMAKE_MAKE_PROGRAM` is the generator of the configure, and
+  gradle runs ninja, which takes no bare `-j` and knows no `install` target of a makefile. The steps
+  look up `make` themselves.
+
+A failure of the job reports itself on the check: the step that runs `make-release.sh` captures the log
+and publishes the tail of every dependency log, the gradle log and the reason as annotations, so a red
+run can be read through `gh api .../check-runs/<job>/annotations` without the job log, which the
+sandbox cannot reach. Two of the runs of this branch ended in a 429 of Maven Central and one in an
+`apt-get update` of the image that answered 100; the tool step now installs only what the image lacks
+and retries, and a download failure of gradle stays a matter of the network.
