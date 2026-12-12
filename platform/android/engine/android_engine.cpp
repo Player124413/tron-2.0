@@ -42,6 +42,16 @@ const char *g_pszAndroidCacheDir = nullptr;
 // ended in a native fault is still there on the next start.
 const char *g_pszAndroidLogFile = nullptr;
 
+static void LTAndroidLog(int nPriority, const char *pMessage)
+{
+#if defined(__ANDROID__)
+    __android_log_print(nPriority, "Lithtech", "%s", pMessage);
+#else
+    fprintf(stderr, "Lithtech: %s\n", pMessage);
+#endif
+}
+
+
 static void LTAndroidRedirectOutput(const char *pDataFolder)
 {
     // A crash leaves the file large and the interesting part is its end: keep one previous copy.
@@ -89,15 +99,6 @@ static void LTAndroidRedirectOutput(const char *pDataFolder)
 // Owns the string: a File object in Java, and a static buffer under the test builds.
 static char g_acCacheDir[512];
 static char g_acLogFile[600];
-
-static void LTAndroidLog(int nPriority, const char *pMessage)
-{
-#if defined(__ANDROID__)
-    __android_log_print(nPriority, "Lithtech", "%s", pMessage);
-#else
-    fprintf(stderr, "Lithtech: %s\n", pMessage);
-#endif
-}
 
 // The Java side of SDL gives the folder of the File objects of the app. It is inside the APK data
 // folder and writable, unlike the APK itself.
