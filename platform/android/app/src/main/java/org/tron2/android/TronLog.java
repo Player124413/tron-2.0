@@ -123,13 +123,14 @@ final class TronLog {
         StringBuilder sb = new StringBuilder();
         BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(report), "UTF-8"));
         try {
-            int n = 0;
             String line = reader.readLine();
-            while (line != null && n < 60) {
+            // Keep the diagnostics even when the game folder has many files; avoid Android's
+            // transaction size limit for unusually large engine logs.
+            while (line != null && sb.length() + line.length() < 64000) {
                 sb.append(line).append('\n');
                 line = reader.readLine();
-                n++;
             }
+            if (line != null) sb.append("[report truncated here; see attached file]\n");
         } finally {
             reader.close();
         }

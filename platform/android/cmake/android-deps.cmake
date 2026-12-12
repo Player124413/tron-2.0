@@ -265,3 +265,29 @@ set(MPG123_LINK_LIBRARIES "${MPG123_LIBRARY}")
 
 # The GL headers come with the NDK sysroot; platform/gles includes EGL/egl.h and GLES3/gl3.h.
 set(GLES3_INCLUDE_DIR "${CMAKE_SYSROOT}/usr/include")
+
+# FFmpeg Bink playback, shared so the LGPL components remain replaceable in the APK.
+set(_ffmpeg_version "7.1.1")
+set(_ffmpeg_prefix "${_abi_dir}/ffmpeg-bink")
+if(NOT EXISTS "${_ffmpeg_prefix}/.stamp")
+  set(_ffmpeg_tgz "${ANDROID_DEPS_DIR}/ffmpeg-${_ffmpeg_version}.tar.gz")
+  lt_android_fetch("https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/refs/tags/n${_ffmpeg_version}"
+    "${_ffmpeg_tgz}" f117507dc501f2a6c11f9241d8d0c3213846cfad91764361af37befd6b6c523d)
+  set(_ffmpeg_src "${_abi_dir}/ffmpeg-src")
+  file(REMOVE_RECURSE "${_ffmpeg_src}")
+  file(MAKE_DIRECTORY "${_ffmpeg_src}")
+  file(ARCHIVE_EXTRACT INPUT "${_ffmpeg_tgz}" DESTINATION "${_ffmpeg_src}")
+  set(_ffmpeg_log "${ANDROID_DEPS_DIR}/ffmpeg-${ANDROID_ABI}.log")
+  if(NOT CMAKE_ANDROID_NDK)
+    set(CMAKE_ANDROID_NDK "${ANDROID_NDK}")
+  endif()
+  execute_process(COMMAND bash "${CMAKE_SOURCE_DIR}/platform/android/build-ffmpeg.sh"
+      "${_ffmpeg_src}/FFmpeg-n${_ffmpeg_version}" "${_ffmpeg_prefix}" "${CMAKE_ANDROID_NDK}" "${ANDROID_ABI}" "${ANDROID_PLATFORM}"
+      RESULT_VARIABLE _ffmpeg_result OUTPUT_FILE "${_ffmpeg_log}" ERROR_FILE "${_ffmpeg_log}")
+  if(NOT _ffmpeg_result EQUAL 0)
+    file(READ "${_ffmpeg_log}" _ffmpeg_error)
+    message(FATAL_ERROR "FFmpeg build failed: ${_ffmpeg_error}")
+  endif()
+  file(WRITE "${_ffmpeg_prefix}/.stamp" "${_ffmpeg_version} ${ANDROID_ABI}\n")
+endif()
+set(FFMPEG_BINK_PREFIX "${_ffmpeg_prefix}" CACHE PATH "FFmpeg Bink Android build" FORCE)

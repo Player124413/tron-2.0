@@ -6,8 +6,8 @@ client (SDL renames `main` on Android). The Direct3D 9 renderer draws through th
 subset on OpenGL ES 3.0 (`platform/gles`), which runs on the GL ES context of the SDL window.
 OpenAL Soft plays the sound through OpenSL ES, and mpg123 the music.
 
-The phone has no keyboard and no mouse, so `platform/android/engine/android_touch.cpp` draws an
-overlay of zones that press keys and turn the view. See [Touch controls](#touch-controls).
+The phone has no keyboard and no mouse: the Android overlay supplies a joystick and action buttons.
+See [Touch controls](#touch-controls).
 
 ## Requirements
 
@@ -25,7 +25,8 @@ files and checks their SHA-256 (`platform/android/cmake/android-deps.cmake`):
 
 - the Direct3D 9 headers of dxvk-native `native-1.9.2b` (headers only: the device is the GL ES shim);
 - SDL2 2.32.10, built from source for the ABI as a shared library;
-- OpenAL Soft 1.25.2 and mpg123 1.33.7, built from source and linked statically into `libmain.so`.
+- OpenAL Soft 1.24.1 and mpg123 1.33.7, built from source and linked statically into `libmain.so`;
+- FFmpeg 7.1.1, built as shared LGPL libraries with only the Bink demuxer and decoders.
 
 Each is built once per ABI into `platform/android/app/.deps/<abi>` (set `ANDROID_DEPS_DIR` to move
 them), so a clean of the CMake trees does not build them again.
@@ -163,44 +164,12 @@ is `NoTitleBar.Fullscreen`: the game draws every pixel.
 
 ## Touch controls
 
-The game binds commands to keys and to the mouse (`InputSDL2.cpp`), and the engine reads them with
-`SDL_PollEvent` in `CClientMgr::Update`. The touch overlay needs no hook in the game: an SDL event
-watch records the key and mouse events that the zones stand for, and `lt_android_touch_pump()`, called
-at the top of `CClientMgr::Update` before it polls, pushes them into the queue. The client handles them
-as it handles a keyboard and a mouse. The watch never consumes an event, so a menu still gets the
-touch.
-
-SDL turns every finger into a mouse by itself: an absolute position, and the left button down on the
-press and up on the release. The game reads the left button as fire, so a tap anywhere would shoot,
-the absolute position is no use to a view that turns on relative motion, and both would fight with the
-events of the zones. The overlay turns that emulation off (`SDL_HINT_TOUCH_MOUSE_EVENTS`) and makes the
-mouse that each part of the game needs:
-
-| The game shows | The whole screen is |
-|---|---|
-| a menu (the game asked the engine for a cursor: `CM_Hardware` in `CursorMgr.cpp`) | a mouse. A press is a click at the position of the finger. |
-| the game (`CM_None`: the cursor is off) | the mouse of the view. The zones press the keys, and a finger outside the zones turns. |
-
-The zones, in fractions of the window, so that the letterbox bars do not matter to a thumb:
-
-| Zone | Key or button | Left | Top | Right | Bottom |
-|---|---|---|---|---|---|
-| Forward | `W` | 0.00 | 0.40 | 0.15 | 0.70 |
-| Back | `S` | 0.00 | 0.70 | 0.15 | 1.00 |
-| Left | `A` | 0.15 | 0.70 | 0.30 | 1.00 |
-| Right | `D` | 0.15 | 0.40 | 0.30 | 0.70 |
-| Fire | left mouse button (`Button 0`) | 0.78 | 0.55 | 1.00 | 0.78 |
-| Jump | `Space` | 0.78 | 0.78 | 1.00 | 1.00 |
-| Use | `E` | 0.56 | 0.78 | 0.78 | 1.00 |
-| Reload | `R` | 0.56 | 0.55 | 0.78 | 0.78 |
-
-The left thumb holds the four movement zones of the lower left corner, the right thumb the four actions
-of the lower right. A finger anywhere else turns the view: the motion of the finger, in pixels of the
-screen, is the relative motion of the mouse, so a gesture turns the view by the same amount on every
-phone. A finger that starts on a zone keeps it until the release, so a thumb can slide a little.
-
-The binds come from the retail controls, and the game reads the left mouse button as `Button 0`, which
-the retail profile binds to fire. Change the zone table in `android_touch.cpp` to change the layout.
+The left stick supplies directional movement; the right side provides fire, jump, use, reload and
+pause. Drag on the rest of the screen to look. Buttons are drawn by a transparent Android view; the
+engine receives the multi-touch events directly. Its game actions are merged independently of the
+player's keyboard bindings. In menus a touch supplies a mouse click. The `CursorCenter` game state,
+which is also used by the web build, switches between menu and game input. The SVG icon originals
+are in `platform/android/art/controls/` and their Android vector equivalents are in `res/drawable/`.
 
 ## Sound
 
@@ -210,9 +179,13 @@ session is the one of the app, so the system stops the sound with the activity, 
 
 ## Movies
 
-The Android build has no FFmpeg, so the startup movies do not play: the game logs the missing decoder
-and goes to the main menu, as it does when a movie file is missing. `Movies/` can stay out of the
-package to save space; `build.sh` copies it when the retail folder has it.
+Android packages the FFmpeg 7.1.1 Bink demuxer and video/audio decoders as the shared libraries
+`libavformat.so`, `libavcodec.so` and `libavutil.so`. The existing engine movie player uses them for
+retail `Movies/` files. `platform/android/build-ffmpeg.sh` documents the cross-build configuration;
+`platform/android/cmake/android-deps.cmake` pins the source URL and SHA-256. These libraries are built
+without GPL or nonfree components and are replaceable in the APK. The LGPL 2.1 licence is packaged
+in `res/raw/ffmpeg_lgpl21.txt`; FFmpeg source is available at
+https://github.com/FFmpeg/FFmpeg/tree/n7.1.1.
 
 ## Trade-offs
 
@@ -222,9 +195,6 @@ package to save space; `build.sh` copies it when the retail folder has it.
 - **No multiplayer.** The server directory needs the WON/Titan socket layer, as on macOS: the build
   links a stub (`engine/libs/ServerDir/stub`) whose factory returns NULL, so the game has the single
   player levels and the instant action of the disc.
-- **No FFmpeg.** The startup movies need the Bink decoder of FFmpeg (`docker/linux/ffmpeg-bink.sh`),
-  which the Android build does not build. A package with the decoder is possible: the libraries would
-  go into `jniLibs` next to the engine.
 - **One window, no window mode.** The game fills the screen; there is no window and no fullscreen
   toggle, because an Android app has neither.
 - **The keyboard.** `InputSDL2.cpp` reads a hardware keyboard and an IME as it reads the one of the

@@ -884,7 +884,8 @@ LTRESULT ConvertDXTGeneric(FormatMgr *pFormatMgr,
 			ident32[1] |= defaultPValueAlphaMask;
 
 			// Convert to output format.
-			if(val1 > val2)
+			// DXT3/5 always have four color entries; only DXT1 uses endpoint order for transparency.
+			if(val1 > val2 || bAlpha)
 			{
 				// 4-color block, alpha is opaque.
 				ident32[2] = PValue_Set(

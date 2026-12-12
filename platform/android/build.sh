@@ -134,6 +134,12 @@ stage_modules() {
   fi
   cp "$deps" "$JNILIBS/$ABI/libSDL2.so"
   echo "  libSDL2.so"
+  for lib in libavformat.so libavcodec.so libavutil.so; do
+    local ffmpeg="${ANDROID_DEPS_DIR:-$ANDROID/app/.deps}/$ABI/ffmpeg-bink/lib/$lib"
+    [ -f "$ffmpeg" ] || { echo "Missing FFmpeg library: $ffmpeg" >&2; exit 1; }
+    cp "$ffmpeg" "$JNILIBS/$ABI/$lib"
+    echo "  $lib"
+  done
   echo "Modules staged in $JNILIBS/$ABI"
 }
 

@@ -331,6 +331,10 @@ long input_sdl2_PlayJoystickEffect(InputMgr *pMgr, const char* strEffectName, fl
 	return 0;
 }
 
+#ifdef __ANDROID__
+extern "C" void lt_android_touch_actions(uint8 *actions);
+#endif
+
 void input_sdl2_ReadInput(InputMgr *pMgr, uint8 *pActionsOn, float axisOffsets[3], void* keyDowns, int* mouseclick, int* mouserel, int mousewheel)
 {
 	SDL_Keycode* downs = (SDL_Keycode*)keyDowns;
@@ -393,6 +397,10 @@ void input_sdl2_ReadInput(InputMgr *pMgr, uint8 *pActionsOn, float axisOffsets[3
 
 		}
 	}
+#ifdef __ANDROID__
+    // Merge touch actions after physical bindings, without rewriting the player's profile.
+    lt_android_touch_actions(pActionsOn);
+#endif
 }
 
 bool input_sdl2_FlushInputBuffers(InputMgr *pMgr)

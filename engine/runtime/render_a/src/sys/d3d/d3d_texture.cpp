@@ -9,6 +9,9 @@
 #include "d3d_shell.h"
 #include "colorops.h"
 #include "rendererframestats.h"
+#ifdef __ANDROID__
+#include <vector>
+#endif
 
 
 // Globals.
@@ -293,6 +296,13 @@ D3DFORMAT CTextureManager::QueryDDFormat1(BPPIdent BPP, uint32 iFlags)
 
 	if (d3d_ShouldUseS3TC(BPP))
 		return g_TextureManager.S3TCFormatConv(BPP);
+#ifdef __ANDROID__
+    // DXT1 can contain one-bit transparency and DXT3/5 contain full alpha.
+    // Do not let FORMAT_NORMAL choose RGB565 when decoding a compressed texture.
+    if ((BPP == BPP_S3TC_DXT1 || BPP == BPP_S3TC_DXT3 || BPP == BPP_S3TC_DXT5) &&
+        g_TextureManager.m_TextureFormats[FORMAT_32BIT].m_bValid)
+        return g_TextureManager.m_TextureFormats[FORMAT_32BIT].m_PF;
+#endif
 
 	//handle bumpmap formats first, then normal texture formats
 	if (iFlags & DTX_LUMBUMPMAP)
@@ -369,7 +379,44 @@ struct tex {
 	TextureMipData *pSrcMip;
 	D3DFORMAT D3DSrcFormat;
 	CTextureManager *ctm;
+#ifdef __ANDROID__
+    PFormat *srcFormat;
+#endif
 };
+
+#ifdef __ANDROID__
+// On phones without S3TC, the target is uncompressed. Copying a DXT block into it
+// produces corrupt or invisible textures. Decode into a padded buffer for sub-4px mips.
+bool copyAndroidTexture(const tex &t, uint8 *source, const D3DSURFACE_DESC &desc, const D3DLOCKED_RECT &locked)
+{
+    if (!t.srcFormat->IsCompressed() || t.D3DSrcFormat == D3DFMT_DXT1 ||
+        t.D3DSrcFormat == D3DFMT_DXT3 || t.D3DSrcFormat == D3DFMT_DXT5) {
+        memcpy(locked.pBits, source, t.pSrcMip->m_dataSize);
+        return true;
+    }
+    PFormat destFormat;
+    if (!d3d_D3DFormatToPFormat(desc.Format, &destFormat)) return false;
+    const unsigned w=t.pSrcMip->m_Width, h=t.pSrcMip->m_Height;
+    const unsigned paddedW=(w+3)&~3u, paddedH=(h+3)&~3u;
+    const unsigned blockSize=t.srcFormat->GetType()==BPP_S3TC_DXT1 ? 8 : 16;
+    const unsigned required=(paddedW/4)*(paddedH/4)*blockSize;
+    if (t.pSrcMip->m_dataSize < (int)required) {
+        // Some retail DTX files store no complete last block. Never read the next mip.
+        for (unsigned y=0; y<h; ++y) memset((uint8*)locked.pBits+y*locked.Pitch, 0, w*destFormat.GetBytesPerPixel());
+        return true;
+    }
+    const unsigned pitch=paddedW*destFormat.GetBytesPerPixel();
+    std::vector<uint8> pixels(pitch*paddedH);
+    FMConvertRequest req;
+    req.m_pSrcFormat=t.srcFormat; req.m_pSrc=source;
+    req.m_pDestFormat=&destFormat; req.m_pDest=pixels.data(); req.m_DestPitch=pitch;
+    req.m_Width=paddedW; req.m_Height=paddedH;
+    if (g_FormatMgr.ConvertPixels(&req)!=LT_OK) return false;
+    for (unsigned y=0; y<h; ++y)
+        memcpy((uint8*)locked.pBits+y*locked.Pitch, pixels.data()+y*pitch, w*destFormat.GetBytesPerPixel());
+    return true;
+}
+#endif
 
 struct cube_tex : public tex {
 	LPDIRECT3DCUBETEXTURE9 pD3DDstTexture;
@@ -400,9 +447,18 @@ HRESULT copyCubeTexture(const cube_tex& t )
 	pDstSurface->Release();
 	return hResult;
 #else
+#ifdef __ANDROID__
+    D3DSURFACE_DESC desc;
+    if (t.pD3DDstTexture->GetLevelDesc(t.iDstLvl, &desc)!=D3D_OK ||
+        t.pD3DDstTexture->LockRect(t.i, t.iDstLvl, &LockedRect, nullptr, 0)!=D3D_OK) return E_FAIL;
+    bool ok=copyAndroidTexture(t,pSrcData,desc,LockedRect);
+    t.pD3DDstTexture->UnlockRect(t.i,t.iDstLvl);
+    return ok ? D3D_OK : E_FAIL;
+#else
 	t.pD3DDstTexture->LockRect(t.i, t.iSrcLvl, &LockedRect, &SrcRect, 0);
 	memcpy(LockedRect.pBits, pSrcData, t.pSrcMip->m_dataSize);
 	return t.pD3DDstTexture->UnlockRect(t.i, t.iSrcLvl);
+#endif
 #endif
 
 }
@@ -429,9 +485,18 @@ HRESULT copyNormalTexture(const norm_tex& t)
 	pDstSurface->Release();
 	return hResult;
 #else
+#ifdef __ANDROID__
+    D3DSURFACE_DESC desc;
+    if (t.pD3DDstTexture->GetLevelDesc(t.iDstLvl, &desc)!=D3D_OK ||
+        t.pD3DDstTexture->LockRect(t.iDstLvl, &LockedRect, nullptr, 0)!=D3D_OK) return E_FAIL;
+    bool ok=copyAndroidTexture(t,pSrcData,desc,LockedRect);
+    t.pD3DDstTexture->UnlockRect(t.iDstLvl);
+    return ok ? D3D_OK : E_FAIL;
+#else
 	t.pD3DDstTexture->LockRect(t.iSrcLvl, &LockedRect, &SrcRect, 0);
 	memcpy(LockedRect.pBits, pSrcData, t.pSrcMip->m_dataSize);
 	return t.pD3DDstTexture->UnlockRect(t.iSrcLvl);
+#endif
 #endif
 }
 
@@ -448,6 +513,9 @@ bool CTextureManager::UploadRTexture(TextureData* pSrcTexture, uint32 iSrcLvl, R
 		&pSrcTexture->m_Mips[iSrcLvl],
 		QueryDDFormat1(pSrcTexture->m_Header.GetBPPIdent(), pSrcTexture->m_Header.m_IFlags),
 		this
+#ifdef __ANDROID__
+        , &SrcFormat
+#endif
 	};
 
 	if (pDstTexture->IsCubeMap())

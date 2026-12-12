@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.os.Bundle;
@@ -97,47 +98,55 @@ public class TronActivity extends SDLActivity {
     }
 
     private static native boolean nativeShowControls();
+    private static native int nativeStickX();
+    private static native int nativeStickY();
 
+    /** Transparent and non-interactive: SDL receives the real multi-touch events underneath. */
     private final class ControlsView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final float[][] zones = {
-                {0.90f, 0.00f, 1.00f, 0.16f},
-                {0.00f, 0.40f, 0.15f, 0.70f}, {0.00f, 0.70f, 0.15f, 1.00f},
-                {0.15f, 0.70f, 0.30f, 1.00f}, {0.15f, 0.40f, 0.30f, 0.70f},
-                {0.78f, 0.55f, 1.00f, 0.78f}, {0.78f, 0.78f, 1.00f, 1.00f},
-                {0.56f, 0.78f, 0.78f, 1.00f}, {0.56f, 0.55f, 0.78f, 0.78f}
+        private final Drawable[] icons = {
+                getDrawable(org.tron2.android.R.drawable.touch_fire),
+                getDrawable(org.tron2.android.R.drawable.touch_jump),
+                getDrawable(org.tron2.android.R.drawable.touch_use),
+                getDrawable(org.tron2.android.R.drawable.touch_reload),
+                getDrawable(org.tron2.android.R.drawable.touch_pause)
         };
-        private final String[] labels = {"MENU", "↑", "↓", "←", "→", "FIRE", "JUMP", "USE", "RELOAD"};
+        ControlsView() { super(TronActivity.this); setClickable(false); setFocusable(false); }
 
-        ControlsView() {
-            super(TronActivity.this);
-            setClickable(false);
-            setFocusable(false);
+        private void ring(Canvas c, float x, float y, float r, int fillAlpha) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb(fillAlpha, 4, 32, 57));
+            c.drawCircle(x, y, r, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1.5f, getHeight() * .003f));
+            paint.setColor(Color.argb(190, 68, 197, 255));
+            c.drawCircle(x, y, r, paint);
+            paint.setStrokeWidth(Math.max(1, getHeight() * .0015f));
+            paint.setColor(Color.argb(100, 80, 192, 255));
+            c.drawCircle(x, y, r * .86f, paint);
+            paint.setStyle(Paint.Style.FILL);
         }
-
+        private void button(Canvas c, int icon, float x, float y, float r) {
+            ring(c, x, y, r, 112);
+            int size = (int)(r * .78f);
+            icons[icon].setBounds((int)x-size, (int)y-size, (int)x+size, (int)y+size);
+            icons[icon].draw(c);
+        }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             if (nativeShowControls()) {
-                float w = getWidth(), h = getHeight();
-                for (int i = 0; i < zones.length; ++i) {
-                    float[] z = zones[i];
-                    float left = z[0] * w + 4, top = z[1] * h + 4;
-                    float right = z[2] * w - 4, bottom = z[3] * h - 4;
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(Color.argb(85, 20, 105, 180));
-                    canvas.drawRoundRect(left, top, right, bottom, 14, 14, paint);
-                    paint.setColor(Color.argb(180, 150, 220, 255));
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(2);
-                    canvas.drawRoundRect(left, top, right, bottom, 14, 14, paint);
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setTextAlign(Paint.Align.CENTER);
-                    paint.setTextSize(Math.min((bottom - top) * 0.34f, 24 * getResources().getDisplayMetrics().scaledDensity));
-                    canvas.drawText(labels[i], (left + right) / 2,
-                            (top + bottom - paint.ascent() - paint.descent()) / 2, paint);
-                }
+                float h = getHeight(), w = getWidth();
+                float x=.24f*h, y=.73f*h, r=.20f*h;
+                ring(canvas, x, y, r, 70);
+                float sx=nativeStickX()/1000f, sy=nativeStickY()/1000f;
+                ring(canvas, x+sx*r*.58f, y+sy*r*.58f, r*.38f, 155);
+                button(canvas, 0, w-.18f*h, .66f*h, .125f*h);
+                button(canvas, 1, w-.43f*h, .80f*h, .095f*h);
+                button(canvas, 2, w-.43f*h, .55f*h, .095f*h);
+                button(canvas, 3, w-.18f*h, .39f*h, .085f*h);
+                button(canvas, 4, w-.14f*h, .16f*h, .10f*h);
             }
-            postInvalidateDelayed(250);
+            postInvalidateDelayed(33);
         }
     }
 

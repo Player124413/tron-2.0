@@ -417,7 +417,11 @@ make_android() {
   if ! "$readelf" --dyn-syms "$work/libmain.so" | grep -q ' SDL_main$'; then
     die "$so exports no SDL_main: SDLActivity cannot start the engine in this package"
   fi
-  say "android: $apk (SDL_main found in $so)"
+  for lib in libavformat.so libavcodec.so libavutil.so; do
+    unzip -Z1 "$apk" "lib/*/$lib" 2>/dev/null | grep -q "/$lib$" || die "FFmpeg library $lib missing from $apk"
+  done
+  "$readelf" -d "$work/libmain.so" | grep -q 'libavformat.so' || die "libmain.so is not linked to FFmpeg"
+  say "android: $apk (SDL_main and FFmpeg found)"
   cp "$apk" "$dist/tron2-$version-android-arm64.apk"
 }
 
