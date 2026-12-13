@@ -346,7 +346,7 @@ LTBOOL CInterfaceResMgr::InitFonts()
 			// The community Russian archive's BFF is not in the legacy FFB layout.
 			// Use Android's bundled Roboto through FreeType; it contains Cyrillic.
 			if (bRussianResources)
-				pFont = CreateFont("/system/fonts/Roboto-Regular.ttf", "Roboto", nPtSize, 33, 255);
+				pFont = CreateFont("/system/fonts/Roboto-Regular.ttf", "Roboto", nPtSize);
 #endif
 			if (!pFont)
 				pFont = CreateFont( szFontName, szFontFace, nPtSize );
