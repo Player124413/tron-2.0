@@ -11,6 +11,12 @@ if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 endif()
 project(Lithtech)
 
+if(ANDROID)
+    # The NDK's 32-bit ABI uses 32-bit off_t/ino_t unless large-file support is explicit.
+    # Upstream Linux file enumeration requires 64-bit inode and size fields on ARMv7 too.
+    add_definitions(-D_FILE_OFFSET_BITS=64)
+endif()
+
 foreach(submodule json cppcodec)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${submodule}/CMakeLists.txt")
         message(FATAL_ERROR "The git submodule '${submodule}' is empty. Run: git submodule update --init --recursive")
