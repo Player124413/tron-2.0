@@ -14,7 +14,7 @@ project(Lithtech)
 if(ANDROID)
     # The NDK's 32-bit ABI uses 32-bit off_t/ino_t unless large-file support is explicit.
     # Upstream Linux file enumeration requires 64-bit inode and size fields on ARMv7 too.
-    add_definitions(-D_FILE_OFFSET_BITS=64)
+    add_compile_options(-D_FILE_OFFSET_BITS=64)
 endif()
 
 foreach(submodule json cppcodec)
