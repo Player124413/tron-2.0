@@ -12,6 +12,7 @@
 #include "GameClientShell.h"
 #include "InterfaceResMgr.h"
 #include "ClientButeMgr.h"
+#include "../RetailStrings.h"
 
 
 CInterfaceResMgr*   g_pInterfaceResMgr = LTNULL;
@@ -60,7 +61,8 @@ LTBOOL CInterfaceResMgr::Init()
 
 
 	// Set the English flag
-    if (stricmp((const char*)"english", LoadTempString(IDS_GAME_LANGUAGE)) != 0)
+    if (IsRussianLanguageEnabled()
+        || stricmp((const char*)"english", LoadTempString(IDS_GAME_LANGUAGE)) != 0)
     {
         m_bEnglish=LTFALSE;
 	}
@@ -327,7 +329,7 @@ LTBOOL CInterfaceResMgr::InitFonts()
 #ifdef __ANDROID__
 		// The Zog Russian archive carries its Cyrillic atlas as BFF/XTD, while the base layout
 		// names the Western FFB/DTX fonts. Select the replacement only when its string table is mounted.
-		if (bRussianResources && !m_bEnglish)
+		if (bRussianResources && IsRussianLanguageEnabled())
 			strcpy(szTronFont, "Interface\\Fonts\\TwenCen_20.BFF");
 #endif
 		size_t nLen = strlen(szTronFont);
@@ -345,7 +347,7 @@ LTBOOL CInterfaceResMgr::InitFonts()
 #ifdef __ANDROID__
 			// The community Russian archive's BFF is not in the legacy FFB layout.
 			// Use Android's bundled Roboto through FreeType; it contains Cyrillic.
-			if (bRussianResources && !m_bEnglish)
+			if (bRussianResources && IsRussianLanguageEnabled())
 			{
 				// The Russian archive has Cyrillic labels but its bitmap atlas is not
 				// readable by this engine; use Android's Cyrillic-capable fallback.

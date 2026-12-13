@@ -470,7 +470,8 @@ static void FormatMessage(int flags, char* source, int message_id, int language_
 // Reads a string from the client resource module.
 static uint32 LoadResString(HMODULE hModule, int messageCode, char* pBuf, int nBufLen)
 {
-	uint32 nBytes = LoadRussianString(messageCode, pBuf, nBufLen);
+	uint32 nBytes = IsRussianLanguageEnabled()
+		? LoadRussianString(messageCode, pBuf, nBufLen) : 0;
 	if (!nBytes) nBytes = LoadString(hModule, messageCode, pBuf, nBufLen);
 	if (!nBytes)
 	{

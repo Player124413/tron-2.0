@@ -484,6 +484,8 @@ namespace
 			case IDS_BANDWIDTH_EDIT: return 121;
 			case IDS_RESUME:         return 123;
 			case IDS_CONTINUE_GAME:  return 124;
+			case IDS_PRESS_ANY_KEY:  return 47;
+			case IDS_PRESSANYKEY:    return 47;
 
 			// Screen titles and common option values in the Zog string table.
 			case IDS_TITLE_GAME:             return 2;
@@ -664,6 +666,23 @@ namespace
 			default:                         return nGameId;
 		}
 	}
+}
+
+bool IsRussianLanguageEnabled()
+{
+#ifdef __ANDROID__
+	static const bool s_bRussian = []() {
+		FILE* pFile = fopen("launcher-language.txt", "rb");
+		if (!pFile) return false;
+		char language[8] = {};
+		fgets(language, sizeof(language), pFile);
+		fclose(pFile);
+		return language[0] == 'r' && language[1] == 'u';
+	}();
+	return s_bRussian;
+#else
+	return true;
+#endif
 }
 
 uint32 LoadRussianString(int nId, char* pBuf, uint32 nBufLen)

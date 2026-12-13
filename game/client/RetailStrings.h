@@ -10,6 +10,8 @@
 uint32 LoadRetailString(int nId, char* pBuf, uint32 nBufLen);
 // Russian community archive CRES.LLD: localized UTF-16 resources encoded to Windows-1251 for the UI.
 uint32 LoadRussianString(int nId, char* pBuf, uint32 nBufLen);
+// Android launcher language choice, shared by localization and font selection.
+bool IsRussianLanguageEnabled();
 
 // Returns the TEXT resource sName of the retail CRES.DLL as a NUL-terminated
 // code page 1252 string, or NULL. The credits use it.

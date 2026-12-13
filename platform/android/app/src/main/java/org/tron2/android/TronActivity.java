@@ -13,6 +13,7 @@ import android.util.Log;
 import org.libsdl.app.SDLActivity;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.List;
 
@@ -52,6 +53,18 @@ public class TronActivity extends SDLActivity {
      */
     @Override
     protected String[] getArguments() {
+        // The native client has no access to Android preferences. Bridge the launcher's
+        // explicit/automatic language choice into the engine working directory before startup.
+        String language = getSharedPreferences("launcher", MODE_PRIVATE).getString("language", "auto");
+        boolean russian = "ru".equals(language) || ("auto".equals(language)
+                && java.util.Locale.getDefault().getLanguage().equals("ru"));
+        File languageFile = new File(GameData.folder(this), "launcher-language.txt");
+        try (FileOutputStream out = new FileOutputStream(languageFile, false)) {
+            out.write((russian ? "ru\n" : "en\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        } catch (IOException e) {
+            Log.w(TAG, "Cannot store the selected game language", e);
+        }
+
         java.util.ArrayList<String> args = new java.util.ArrayList<String>();
         java.util.Collections.addAll(args,
                 "-rez", "GameDLL.rez",
