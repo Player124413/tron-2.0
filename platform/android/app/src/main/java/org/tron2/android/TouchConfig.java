@@ -11,7 +11,7 @@ final class TouchConfig {
     static final float[] X={.24f,-.18f,-.43f,-.43f,-.18f,-.14f,-.64f,-.64f,-.85f,-.85f,-.64f,.55f,.69f,.83f,.97f,1.11f,1.25f,-.42f,-.85f,-.64f,.45f,.27f};
     static final float[] Y={.73f,.66f,.80f,.55f,.39f,.16f,.83f,.63f,.82f,.65f,.18f,.16f,.16f,.16f,.16f,.16f,.16f,.18f,.48f,.40f,.32f,.16f};
     static final float[] R={.20f,.125f,.095f,.095f,.085f,.10f,.075f,.075f,.07f,.07f,.075f,.055f,.055f,.055f,.055f,.055f,.055f,.075f,.07f,.07f,.065f,.065f};
-    static boolean secondary(int i) { return i==4 || i==6 || i==7 || i==8 || i==10 || (i>=11 && i<=20); }
+    static boolean secondary(int i) { return i==4 || i==6 || i==7 || i==8 || i==9 || i==10 || (i>=11 && i<=20); }
     final SharedPreferences prefs;
     TouchConfig(Context c) { prefs=c.getSharedPreferences("touch_layout",Context.MODE_PRIVATE); }
     boolean enabled() { return prefs.getBoolean("enabled",true); }

@@ -77,6 +77,12 @@ adb push /path/to/Tron2.0/. /data/local/tmp/tron
 adb shell run-as org.tron2.android cp -r /data/local/tmp/tron/. files/
 ```
 
+## Updates and credits
+
+The launcher checks the public GitHub Releases API for `Player124413/tron-2.0` on first use and then every 12 hours. **Check for updates** forces a check. When a newer `vMAJOR.MINOR.PATCH` release with a universal Android APK exists, the launcher displays the release notes with **Download now** and **Later**. Choosing download saves the APK to the app cache and opens Android's package installer; the player must approve both installs from this source (if Android asks) and the update. The release APK must retain the same application ID and signing certificate for Android to update the installed app.
+
+The About dialog credits the Android port to Player1444 and links to [Player1444's Telegram channel](https://t.me/player1444ports) and the original [Mheaus Tron 2.0 repository](https://github.com/Mheaus/tron-2.0). The app has no game update if no matching release has been published yet.
+
 ## When the game does not start
 
 A native fault ends the process, and the process holds the launcher too: the window goes away with no
@@ -163,12 +169,14 @@ is `NoTitleBar.Fullscreen`: the game draws every pixel.
 
 ## Touch controls
 
-The left stick supplies directional movement; the right side provides fire, jump, use, reload and
-pause. Drag on the rest of the screen to look. Buttons are drawn by a transparent Android view; the
-engine receives the multi-touch events directly. Its game actions are merged independently of the
-player's keyboard bindings. In menus a touch supplies a mouse click. The `CursorCenter` game state,
-which is also used by the web build, switches between menu and game input. The SVG icon originals
-are in `platform/android/art/controls/` and their Android vector equivalents are in `res/drawable/`.
+The left stick supplies directional movement; the primary buttons are fire, jump, use and pause.
+`•••` opens the situational controls (including reload, weapon selection, defence, camera and zoom).
+Those actions use drawn symbols; the six dialogue choices stay numbered. Zoom is sent as a single
+native zoom command per tap and the icon marks the selected toggle state. The game only zooms when the
+current weapon or installed subroutine supports it, so the control can have no effect in a tutorial
+section without zoom capability. Drag on the rest of the screen to look. Buttons are drawn by a
+transparent Android view; the engine receives multi-touch events directly. In menus a touch supplies
+a mouse click. The `CursorCenter` game state switches between menu and game input.
 
 ## Sound
 
@@ -272,7 +280,7 @@ In the launcher, **Touch controls** disables in-game touch controls, for use wit
 
 Development APKs are signed with the deliberately **public** development key in `platform/android/signing/public-development.p12`. All builds from this key have the same certificate and can update one another, provided that the application ID stays the same and the version code is not lower. No repository secrets are needed. CI verifies the expected certificate and includes its public SHA-256 fingerprint in `APK-SIGNING.txt`.
 
-**Security:** anyone can copy this key and sign a modified APK that Android would accept as an update. It provides update compatibility, not publisher authenticity. Only install these test builds from a source you trust; the public key is not suitable for an official production release. CI blocks the draft-release publishing step until a separate private release signing process is established.
+**Security:** anyone can copy this key and sign a modified APK that Android would accept as an update. It provides update compatibility, not publisher authenticity. Only install builds from a source you trust; the public key is not suitable when publisher authenticity must be guaranteed. CI can publish a release APK with this key so updates can be delivered without repository secrets, but it warns that anyone can create an APK Android will accept as an update.
 
 Android will not update an existing installation signed by a different key. Previous CI builds had temporary debug keys, and their private keys cannot be recovered from an APK. The first transition to this public development key therefore still needs the original signing key to update in place; if it is unavailable, a new installation would remove app-private data if the old app is uninstalled. Do not uninstall before preserving data. After transitioning, future builds signed with this public development key can update one another.
 

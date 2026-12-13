@@ -19,8 +19,16 @@ android {
         // (19 and 20) went out with r25. The engine needs no API that is newer than 21.
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName System.getenv("TRON_ANDROID_VERSION") ?: "1.0"
+        def appVersion = System.getenv("TRON_ANDROID_VERSION") ?: "1.0"
+        // Release tags are vMAJOR.MINOR.PATCH. Keep debug builds at code 1, while every
+        // tagged release gets a strictly sortable code that Android accepts for upgrades.
+        def semver = appVersion =~ /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/
+        def androidVersionCode = 1
+        if (semver.matches()) {
+            androidVersionCode = semver[0][1].toInteger() * 1000000 + semver[0][2].toInteger() * 1000 + semver[0][3].toInteger()
+        }
+        versionCode androidVersionCode
+        versionName appVersion
 
         // The engine builds for these; a release can cut the list with -PabiFilters.
         ndk {

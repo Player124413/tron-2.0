@@ -49,13 +49,20 @@ std::atomic<bool> show{false}, expanded{false};
 // Keep the on-screen controller deliberately small: move + fire, jump, use and pause.
 // Reload, defence, weapon switching, dialogue choices and other situational actions live
 // behind the single expandable button.
-bool secondary(unsigned i) { return i==4 || i==6 || i==7 || i==8 || i==10 || (i>=11 && i<=20); }
+bool secondary(unsigned i) { return i==4 || i==6 || i==7 || i==8 || i==9 || i==10 || (i>=11 && i<=20); }
 std::atomic<int> stickX1000{0}, stickY1000{0};
+std::atomic<bool> zoomOn{false}, zoomPulse{false};
+constexpr unsigned ZoomBit = 1u << (18+3);
 bool gameplay() { return g_CV_CursorCenter != 0; } // same signal as the web port
 
 void setAction(unsigned bit, bool down) {
-    if (down) { if (!(held & bit)) latched |= bit; held |= bit; }
-    else held &= ~bit;
+    if (down) {
+        if (!(held & bit)) {
+            if (bit == ZoomBit) { zoomOn.store(!zoomOn.load()); zoomPulse.store(true); }
+            else latched |= bit;
+        }
+        held |= bit;
+    } else held &= ~bit;
 }
 void updateStick(float x, float y) {
     float dx = (x * width / height - controlX(controls[0], float(width)/height)) / controls[0].r;
@@ -91,7 +98,7 @@ void release(const Finger &f) {
     } else if (f.kind == Pause) key(SDL_SCANCODE_ESCAPE,false);
     else if (f.kind == Skip) key(SDL_SCANCODE_SPACE,false);
 }
-void releaseAll() { for (const Finger &f : fingers) release(f); fingers.clear(); held=latched=0; }
+void releaseAll() { for (const Finger &f : fingers) release(f); fingers.clear(); held=latched=0; zoomPulse.store(false); }
 void down(const SDL_TouchFingerEvent &e) {
     if (width<=0 || height<=0 || (!touchEnabled && gameplay())) return;
     float x=e.x*width/height, y=e.y, aspect=float(width)/height;
@@ -169,9 +176,9 @@ extern "C" void lt_android_touch_actions(uint8_t *actions) {
         {controlBit(11),COMMAND_ID_CHOOSE_1},{controlBit(12),COMMAND_ID_CHOOSE_2},
         {controlBit(13),COMMAND_ID_CHOOSE_3},{controlBit(14),COMMAND_ID_CHOOSE_4},
         {controlBit(15),COMMAND_ID_CHOOSE_5},{controlBit(16),COMMAND_ID_CHOOSE_6},
-        {controlBit(17),COMMAND_ID_VIEW_EMAIL},{controlBit(18),COMMAND_ID_ZOOM_IN},
-        {controlBit(19),COMMAND_ID_TOGGLE_LC_CAMERA}};
+        {controlBit(17),COMMAND_ID_VIEW_EMAIL},{controlBit(19),COMMAND_ID_TOGGLE_LC_CAMERA}};
     for (const Mapping &m:map) if (active&m.bit) actions[m.command]=1;
+    if (zoomPulse.exchange(false)) actions[COMMAND_ID_ZOOM_IN]=1;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_nativeShowControls(JNIEnv *,jclass) {
     return show.load(std::memory_order_relaxed) ? JNI_TRUE : JNI_FALSE;
@@ -179,6 +186,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_native
 extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_nativeExpanded(JNIEnv *,jclass) { return expanded.load() ? JNI_TRUE : JNI_FALSE; }
 extern "C" JNIEXPORT jint JNICALL Java_org_tron2_android_TronActivity_nativeStickX(JNIEnv *,jclass) { return stickX1000.load(); }
 extern "C" JNIEXPORT jint JNICALL Java_org_tron2_android_TronActivity_nativeStickY(JNIEnv *,jclass) { return stickY1000.load(); }
+extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_nativeZoomOn(JNIEnv *,jclass) { return zoomOn.load() ? JNI_TRUE : JNI_FALSE; }
 
 // Configuration is published in one transaction so input never sees a partial layout.
 extern "C" JNIEXPORT void JNICALL Java_org_tron2_android_TronActivity_nativeSetControl(JNIEnv *,jclass,jint index,jfloat x,jfloat y,jfloat r,jboolean enabled) {

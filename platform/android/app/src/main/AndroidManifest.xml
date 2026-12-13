@@ -10,9 +10,11 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
-    <!-- The engine takes the files of a session that the server sends: local play only, no network.
-         android.permission.INTERNET is not requested: the game is single player on this platform. -->
+    <!-- The game itself is local/offline. INTERNET is used by the launcher only to check the
+         configured GitHub Releases endpoint and download a player-approved APK update. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- The handler of a start that ends badly: it writes the fault and asks the launcher to open. -->
     <application

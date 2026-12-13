@@ -102,6 +102,7 @@ public class TronActivity extends SDLActivity {
     private static native boolean nativeExpanded();
     private static native int nativeStickX();
     private static native int nativeStickY();
+    private static native boolean nativeZoomOn();
     private static native void nativeSetControl(int index,float x,float y,float radius,boolean visible);
     private static native void nativeApplyControls(boolean enabled);
     private void syncTouchConfig() {
@@ -141,6 +142,51 @@ public class TronActivity extends SDLActivity {
             icons[icon].setBounds((int)x-size, (int)y-size, (int)x+size, (int)y+size);
             icons[icon].draw(c);
         }
+        private void symbol(Canvas c, int index, float x, float y, float r) {
+            float u=r*.46f;
+            paint.setColor(Color.rgb(205, 244, 255));
+            paint.setStrokeWidth(Math.max(2.2f, r*.105f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStyle(Paint.Style.STROKE);
+            android.graphics.Path p=new android.graphics.Path();
+            switch(index) {
+                case 6: // crouching person
+                    c.drawCircle(x+u*.25f,y-u*.48f,u*.24f,paint);
+                    p.moveTo(x+u*.08f,y-u*.15f); p.lineTo(x-u*.25f,y+u*.10f); p.lineTo(x+u*.18f,y+u*.26f);
+                    p.lineTo(x+u*.48f,y+u*.58f); p.moveTo(x+u*.10f,y+u*.25f); p.lineTo(x-u*.30f,y+u*.58f);
+                    c.drawPath(p,paint); break;
+                case 7: // shield
+                    p.moveTo(x,y-u*.62f); p.lineTo(x+u*.52f,y-u*.38f); p.lineTo(x+u*.43f,y+u*.18f);
+                    p.lineTo(x,y+u*.62f); p.lineTo(x-u*.43f,y+u*.18f); p.lineTo(x-u*.52f,y-u*.38f); p.close();
+                    c.drawPath(p,paint); break;
+                case 8: case 9: // previous / next
+                    float dir=index==8 ? -1f : 1f;
+                    c.drawLine(x-dir*u*.52f,y,x+dir*u*.48f,y,paint);
+                    p.moveTo(x+dir*u*.12f,y-u*.38f); p.lineTo(x+dir*u*.52f,y); p.lineTo(x+dir*u*.12f,y+u*.38f);
+                    c.drawPath(p,paint); break;
+                case 10: // branching subroutines
+                    c.drawLine(x-u*.42f,y,x+u*.28f,y-u*.42f,paint); c.drawLine(x-u*.42f,y,x+u*.28f,y+u*.42f,paint);
+                    c.drawCircle(x-u*.48f,y,u*.16f,paint); c.drawCircle(x+u*.36f,y-u*.48f,u*.16f,paint); c.drawCircle(x+u*.36f,y+u*.48f,u*.16f,paint); break;
+                case 17: // mail
+                    c.drawRect(x-u*.58f,y-u*.38f,x+u*.58f,y+u*.40f,paint);
+                    p.moveTo(x-u*.54f,y-u*.30f); p.lineTo(x,y+u*.08f); p.lineTo(x+u*.54f,y-u*.30f); c.drawPath(p,paint); break;
+                case 18: // zoom / magnifier
+                    c.drawCircle(x-u*.12f,y-u*.12f,u*.38f,paint); c.drawLine(x+u*.16f,y+u*.16f,x+u*.56f,y+u*.56f,paint); break;
+                case 19: // camera
+                    c.drawRoundRect(x-u*.58f,y-u*.30f,x+u*.58f,y+u*.42f,u*.08f,u*.08f,paint);
+                    p.moveTo(x-u*.30f,y-u*.30f); p.lineTo(x-u*.12f,y-u*.50f); p.lineTo(x+u*.25f,y-u*.50f); p.lineTo(x+u*.40f,y-u*.30f);
+                    c.drawPath(p,paint); c.drawCircle(x,y+u*.04f,u*.20f,paint); break;
+                case 20: // skip
+                    paint.setStyle(Paint.Style.FILL);
+                    p.moveTo(x-u*.50f,y-u*.48f); p.lineTo(x+u*.08f,y); p.lineTo(x-u*.50f,y+u*.48f); p.close();
+                    p.moveTo(x+u*.08f,y-u*.48f); p.lineTo(x+u*.62f,y); p.lineTo(x+u*.08f,y+u*.48f); p.close(); c.drawPath(p,paint); break;
+                case 21: // more
+                    paint.setStyle(Paint.Style.FILL);
+                    c.drawCircle(x-u*.40f,y,u*.10f,paint); c.drawCircle(x,y,u*.10f,paint); c.drawCircle(x+u*.40f,y,u*.10f,paint); break;
+            }
+            paint.setStyle(Paint.Style.FILL);
+        }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             {
@@ -155,10 +201,12 @@ public class TronActivity extends SDLActivity {
                         ring(canvas,x+nativeStickX()/1000f*r*.58f,y+nativeStickY()/1000f*r*.58f,r*.38f,155);
                     } else if(i<=5) button(canvas,i-1,x,y,r);
                     else {
-                        ring(canvas,x,y,r,112);
-                        paint.setColor(Color.WHITE); paint.setTextAlign(Paint.Align.CENTER);
-                        paint.setTextSize(Math.max(12,Math.min(r*.48f,28))); paint.setStyle(Paint.Style.FILL);
-                        canvas.drawText(TouchConfig.LABEL[i],x,y-(paint.ascent()+paint.descent())/2,paint);
+                        ring(canvas,x,y,r,i==18 && nativeZoomOn() ? 190 : 112);
+                        if(i>=11 && i<=16) {
+                            paint.setColor(Color.WHITE); paint.setTextAlign(Paint.Align.CENTER);
+                            paint.setTextSize(Math.max(12,Math.min(r*.62f,32))); paint.setStyle(Paint.Style.FILL);
+                            canvas.drawText(TouchConfig.LABEL[i],x,y-(paint.ascent()+paint.descent())/2,paint);
+                        } else symbol(canvas,i,x,y,r);
                     }
                 }
             }

@@ -18,6 +18,7 @@ extern "C" void lt_android_touch_pump();
 extern "C" void lt_android_touch_actions(uint8_t*);
 extern "C" void Java_org_tron2_android_TronActivity_nativeSetControl(JNIEnv*,jclass,jint,jfloat,jfloat,jfloat,jboolean);
 extern "C" void Java_org_tron2_android_TronActivity_nativeApplyControls(JNIEnv*,jclass,jboolean);
+extern "C" jboolean Java_org_tron2_android_TronActivity_nativeZoomOn(JNIEnv*,jclass);
 void check(bool ok, const char *msg) { if (!ok) { fprintf(stderr,"FAIL: %s\n",msg); std::abort(); } }
 void finger(Uint32 type, int id, float x, float y) { SDL_Event e{}; e.type=type; e.tfinger.fingerId=id; e.tfinger.x=x; e.tfinger.y=y; lt_android_touch_event(&e); lt_android_touch_pump(); }
 int main() {
@@ -68,6 +69,11 @@ int main() {
     check(actions[COMMAND_ID_FORWARD] && actions[COMMAND_ID_FIRING],"21:9 stick and fire");
     finger(SDL_FINGERUP,6,.24f/aspect,.60f);
     finger(SDL_FINGERUP,7,(aspect-.18f)/aspect,.66f);
+    // Next weapon is also an extra action: hide it with the panel closed.
+    finger(SDL_FINGERDOWN,79,(aspect-.85f)/aspect,.65f); finger(SDL_FINGERUP,79,(aspect-.85f)/aspect,.65f);
+    for(auto &v:actions) v=0;
+    lt_android_touch_actions(actions);
+    check(!actions[COMMAND_ID_NEXT_WEAPON],"next weapon hidden with compact controls");
     // Situational buttons such as reload stay hidden until the compact panel is opened.
     finger(SDL_FINGERDOWN,80,(aspect-.18f)/aspect,.39f); finger(SDL_FINGERUP,80,(aspect-.18f)/aspect,.39f);
     for(auto &v:actions) v=0;
@@ -87,6 +93,19 @@ int main() {
         lt_android_touch_actions(actions);
         check(actions[COMMAND_ID_CHOOSE_1+i],"decision action");
     }
+    // Zoom is a tap-to-toggle command: each new tap sends one zoom step and flips the indicator.
+    float zoomX=(aspect-.85f)/aspect;
+    finger(SDL_FINGERDOWN,40,zoomX,.48f); finger(SDL_FINGERUP,40,zoomX,.48f);
+    for(auto &v:actions) v=0;
+    lt_android_touch_actions(actions);
+    check(actions[COMMAND_ID_ZOOM_IN] && Java_org_tron2_android_TronActivity_nativeZoomOn(nullptr,nullptr),"zoom on tap");
+    for(auto &v:actions) v=0;
+    lt_android_touch_actions(actions);
+    check(!actions[COMMAND_ID_ZOOM_IN],"zoom pulse is not repeated while toggled on");
+    finger(SDL_FINGERDOWN,41,zoomX,.48f); finger(SDL_FINGERUP,41,zoomX,.48f);
+    for(auto &v:actions) v=0;
+    lt_android_touch_actions(actions);
+    check(actions[COMMAND_ID_ZOOM_IN] && !Java_org_tron2_android_TronActivity_nativeZoomOn(nullptr,nullptr),"second zoom tap turns indicator off");
     // On 16:9 the sixth choice overlaps SUBS; the open panel must take precedence.
     windowWidth=1800; windowHeight=1000; lt_android_touch_update(reinterpret_cast<SDL_Window*>(1));
     finger(SDL_FINGERDOWN,29,1.25f/1.8f,.16f); finger(SDL_FINGERUP,29,1.25f/1.8f,.16f);

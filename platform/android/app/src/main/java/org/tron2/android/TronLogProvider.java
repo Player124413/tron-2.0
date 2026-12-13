@@ -55,7 +55,9 @@ public class TronLogProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
-        return "text/plain";
+        String name = uri.getLastPathSegment();
+        return name != null && name.endsWith(".apk")
+                ? "application/vnd.android.package-archive" : "text/plain";
     }
 
     @Override
