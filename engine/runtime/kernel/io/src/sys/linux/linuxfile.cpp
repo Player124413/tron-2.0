@@ -480,7 +480,15 @@ ILTStream* df_Open(HLTFileTree* hTree, const char *pName, int openMode)
 		return NULL;
 	}
 
-	sprintf(fullName, "%s/%s", pTree->m_BaseName, pName);
+#ifdef __ANDROID__
+	// Android system fonts are outside the game's virtual file tree. Permit only
+	// absolute paths for engine-controlled fallback assets (e.g. Roboto).
+	if (pName[0] == '/')
+		strncpy(fullName, pName, sizeof(fullName) - 1);
+	else
+#endif
+		snprintf(fullName, sizeof(fullName), "%s/%s", pTree->m_BaseName, pName);
+	fullName[sizeof(fullName) - 1] = '\0';
 	CountAdder cntAdd(&g_PD_FOpen);
 	if (! (fp = fopen(fullName, "rb")) )
 		return NULL;

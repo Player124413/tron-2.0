@@ -31,6 +31,25 @@ define_holder(ILTTexInterface, pTexInterface);
 static ILTClient *ilt_client;
 define_holder(ILTClient, ilt_client);
 
+// The game's legacy UI strings are single-byte Windows-1251. FreeType expects
+// Unicode codepoints, so translate those bytes when building vector-font atlases.
+static uint32 FontCodepoint(unsigned char c)
+{
+	static const uint16 kCp1251High[64] = {
+		0x0402,0x0403,0x201A,0x0453,0x201E,0x2026,0x2020,0x2021,
+		0x20AC,0x2030,0x0409,0x2039,0x040A,0x040C,0x040B,0x040F,
+		0x0452,0x2018,0x2019,0x201C,0x201D,0x2022,0x2013,0x2014,
+		0x0000,0x2122,0x0459,0x203A,0x045A,0x045C,0x045B,0x045F,
+		0x00A0,0x040E,0x045E,0x0408,0x00A4,0x0490,0x00A6,0x00A7,
+		0x0401,0x00A9,0x0404,0x00AB,0x00AC,0x00AD,0x00AE,0x0407,
+		0x00B0,0x00B1,0x0406,0x0456,0x0491,0x00B5,0x00B6,0x00B7,
+		0x0451,0x2116,0x0454,0x00BB,0x0458,0x0405,0x0455,0x0457
+	};
+	if (c < 0x80) return c;
+	if (c < 0xC0) return kCp1251High[c - 0x80];
+	return c < 0xE0 ? 0x0410 + (c - 0xC0) : 0x0430 + (c - 0xE0);
+}
+
 class InstalledFontFace
 {
 public:
@@ -323,10 +342,10 @@ static bool GetGlyphSizes(char const* pszChars, int nLen,
 	for (int nGlyph = 0; nGlyph < nLen; nGlyph++)
 	{
 		// Get the character for this glyph.
-		char nChar = pszChars[nGlyph];
+		unsigned char nChar = (unsigned char)pszChars[nGlyph];
 		glyph_metrics_t& glyphMetrics = pGlyphMetrics[nGlyph];
 
-		stbtt_GetCodepointBitmapBox(info, nChar, scale, scale, &ix0, &iy0, &ix1, &iy1);
+		stbtt_GetCodepointBitmapBox(info, (int)FontCodepoint(nChar), scale, scale, &ix0, &iy0, &ix1, &iy1);
 
 		glyphMetrics.origin_x = ix0;
 		glyphMetrics.origin_y = -iy0;
@@ -483,7 +502,7 @@ bool CUIVectorFont::CreateFontTextureAndTable(InstalledFontFace& installedFontFa
 		for (int nGlyph = 0; nGlyph < nLen; nGlyph++)
 		{
 			// Get this character's width.
-			char nChar = pszChars[nGlyph];
+			unsigned char nChar = (unsigned char)pszChars[nGlyph];
 			glyph_metrics_t& glyphMetrics = aGlyphMetrics[nGlyph];
 			int nCharWidthWithSpacing = glyphMetrics.width + kCharSpacing.cx;
 
@@ -511,7 +530,7 @@ bool CUIVectorFont::CreateFontTextureAndTable(InstalledFontFace& installedFontFa
 			int rw, rh, rx, ry;
 			temp_bitmap = stbtt_GetCodepointBitmap(&info, 0.0f,
 				stbtt_ScaleForPixelHeight(&info,
-				(float)installedFontFace.GetHeight()), nChar, &rw, &rh, &rx, &ry);
+				(float)installedFontFace.GetHeight()), (int)FontCodepoint(nChar), &rw, &rh, &rx, &ry);
 
 			// Find pointer to region within the pixel data to copy the glyph
 			// and copy the glyph into the pixeldata.

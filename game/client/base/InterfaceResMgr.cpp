@@ -341,7 +341,16 @@ LTBOOL CInterfaceResMgr::InitFonts()
         const bool bBitmapLoaded = pFont != LTNULL;
 #endif
 		if (!pFont)
-		pFont = CreateFont( szFontName, szFontFace, nPtSize );
+		{
+#ifdef __ANDROID__
+			// The community Russian archive's BFF is not in the legacy FFB layout.
+			// Use Android's bundled Roboto through FreeType; it contains Cyrillic.
+			if (bRussianResources)
+				pFont = CreateFont("/system/fonts/Roboto-Regular.ttf", "Roboto", nPtSize, 33, 255);
+#endif
+			if (!pFont)
+				pFont = CreateFont( szFontName, szFontFace, nPtSize );
+		}
 #ifdef __ANDROID__
         fprintf(stderr, "LTFONT: index=%d source=%s height=%u texture=%s\n", i,
                 bBitmapLoaded ? "ffb" : "fallback", pFont ? (unsigned)pFont->GetCharTexHeight() : 0,
