@@ -274,7 +274,7 @@ resizing and all screens still require on-device verification.
 
 ### Touch controls
 
-In the launcher, **Touch controls** disables in-game touch controls, for use with a keyboard or controller; menu taps still work. Re-enable it in the launcher. **Edit touch controls** opens a landscape editor: drag a circle to move it, select it to resize or hide it, use Reset to restore defaults, and Done to return. Hidden circles remain selectable in the editor. Numbers select decisions; SKIP sends Space for skippable in-engine cinematics. A tap on a full-screen movie also skips it. Some scenes are deliberately unskippable in the original game. The language switch changes launcher/editor text, not the game's retail resources.
+In the launcher, **Touch controls** disables in-game touch controls, for use with a keyboard or controller; menu taps still work. Re-enable it in the launcher. **Edit touch controls** opens a landscape editor: drag a circle to move it, select it to resize or hide it, use Reset to restore defaults, and Done to return. Hidden circles remain selectable in the editor. Numbers select decisions; SKIP sends Space for skippable in-engine cinematics. A tap on a full-screen movie also skips it. Some scenes are deliberately unskippable in the original game. The language switch changes launcher/editor text, not the game's retail resources. A Russian community patch supplied as `russian.rez` is supported: import the folder containing it through the launcher, or include it in `TRON_GAME_DIR` when building; Android adds that archive to the engine's resource list automatically. `launchcmds.txt` and `Tron.exe` from a Windows patch are not executed by Android.
 
 ### Updating and signing
 

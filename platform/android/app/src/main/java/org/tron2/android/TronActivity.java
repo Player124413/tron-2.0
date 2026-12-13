@@ -52,13 +52,19 @@ public class TronActivity extends SDLActivity {
      */
     @Override
     protected String[] getArguments() {
-        return new String[]{
+        java.util.ArrayList<String> args = new java.util.ArrayList<String>();
+        java.util.Collections.addAll(args,
                 "-rez", "GameDLL.rez",
                 "-rez", "Gamep3.rez",
                 "-rez", "Gamep4.rez",
                 "-rez", "gamep5.rez",
-                "-rez", "gamep6.rez"
-        };
+                "-rez", "gamep6.rez");
+        // Zog's Russian patch adds a separate archive through launchcmds.txt on Windows.
+        // Android launches the engine directly, so pass the archive explicitly when imported.
+        if (new File(GameData.folder(this), "russian.rez").isFile()) {
+            java.util.Collections.addAll(args, "-rez", "russian.rez");
+        }
+        return args.toArray(new String[args.size()]);
     }
 
     // Set when the engine cannot start. SDL creates its native thread in onResume, so onResume holds

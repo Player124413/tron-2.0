@@ -50,7 +50,7 @@ final class GameData {
      * fresh retail folder need not have it. A missing config is not fatal (clientmgr.cpp runs the list
      * of configs and goes on), so requiring it turned a working copy into "the data is missing".
      */
-    private static final String[] OPTIONAL = {"autoexec.cfg"};
+    private static final String[] OPTIONAL = {"autoexec.cfg", "russian.rez"};
 
     /**
      * The name of a required file, whatever case it was written in, or null when the file is not one of
