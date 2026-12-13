@@ -11,6 +11,7 @@
 #include "PlayerMgr.h"
 #include "TronPlayerMgr.h"
 #include "CMoveMgr.h"
+#include "VehicleMgr.h"
 #include "TargetMgr.h"
 #include "PlayerStats.h"
 #include "TRONPlayerStats.h"
@@ -33,6 +34,7 @@
 #include "ScreenCommands.h"
 #include "TestBotSubs.h"
 #include "DuplicateSubDialog.h"
+#include "ActivateObjectFX.h"
 #include <algorithm>
 #include <set>
 #include <map>
@@ -60,6 +62,8 @@ namespace
 	const float kMinItemHealth		= 5.0f;		// the fight retreats only to a core dump that gives this much health or more
 	const float kPatchPause			= 0.5f;		// a patch routine gives 40 each second: a pause this long means that it is empty or the player is full
 	const float kTransferStart		= 1.5f;		// the server starts the energy transfer of a bit some frames after the press
+	const float kBitStateWait		= 2.0f;		// the time after the press for the new state of a binary bit
+	const int kBitPressesMax		= 3;
 	const int kAIWeaponMelee		= 2;		// kAIWeap_Melee of the server
 	const float kAreaKeepMax		= 600.0f;	// the most that the fight backs off from an area damage projectile
 	const float kObstacleGap		= 64.0f;	// a dry run that stops farther than this from the goal of the last walk meets an obstacle
@@ -104,6 +108,8 @@ namespace
 	const float kStuckBlockTime		= 6.0f;
 	const float kPressMax			= 1.0f;		// the longest hold of the fire key for one throw
 	const float kTakeMax			= 10.0f;	// the longest time in the item window of a used object: a permission set downloads in about 8 s
+	const float kTakeHurtLoss		= 30.0f;	// in the item window, a larger loss of health closes it
+	const float kTakeHurtFloor		= 40.0f;	// in the item window, health under this closes it after any loss
 	const float kBlockArc			= 2.8f;		// 160 degrees: the shooters must stay in the front half that the held block covers
 	const float kConeDodgeCos		= 0.766f;	// cos 40 degrees: a margin out of the 30 degree fire cone of a locked AI throw
 	const float kRestingSpeed		= 100.0f;	// a ball slower than this lies on the floor and waits for its explosion
@@ -131,6 +137,9 @@ namespace
 	const float kGuardHurtRadius	= 5000.0f;	// the guard looks this far for the AI that hurt the player
 	const float kNoLineCover		= 4.0f;		// an enemy that can shoot the player this long without a line of fire back: take cover
 	const float kNoLineFinderCover	= 1.5f;		// the same for a Finder that hits the player
+	const float kFinderMoving		= 20.0f;		// a Finder faster than this moves on its path
+	const float kFinderStill		= 0.5f;		// a Finder counts as still only this long after its last move
+	const float kRetreatStraight	= 400.0f;	// a retreat item this near on the same floor gets a straight walk when the planner fails
 	const char* const kWeaponClassNames[] = { "none", "disc: block", "area: no block, keep moving", "hitscan: break the line of sight", "melee: keep away", "projectile: dodge" };
 
 	std::string Format(const char* szFormat, ...)
@@ -428,6 +437,7 @@ void CTestBot::Update()
 	m_bSetView = false;
 	UpdateCinematic();
 	UpdatePostload();
+	UpdateTileLogBackground();
 
 	if (!m_bCurrent && !m_Queue.empty())
 	{
@@ -441,6 +451,7 @@ void CTestBot::Update()
 	{
 		std::string sResult;
 		UpdatePopup();
+		UpdateDuplicateDialog();
 		UpdateOutrun();
 		UpdateSafeSpot();
 		if (!m_bReactRetreat) UpdateGuard();
@@ -499,7 +510,7 @@ void CTestBot::Update()
 					eStatus = kOk;
 					sResult = "guard fight: " + sFight;
 				}
-				else
+				else if (!StartDumpDetour())
 				{
 					RestartWalk(m_GuardCmd.fStart);
 				}
@@ -541,6 +552,10 @@ void CTestBot::Update()
 				RestartWalk(m_NoteCmd.fStart);
 			}
 		}
+		else if (m_bDumpDetour)
+		{
+			UpdateDumpDetour();
+		}
 		else if (m_bAlarmDetour)
 		{
 			eStatus = UpdateAlarmDetour(sResult);
@@ -572,7 +587,7 @@ void CTestBot::Update()
 	CClientWeaponDisc* pDisc = dynamic_cast<CClientWeaponDisc*>(GetCurrentWeapon());
 	if (pDisc && ThrowPending(pDisc) && DiscState::IsLeaving(pDisc) && !m_Fight.bBlockNow) SetView(m_Fight.fThrowYaw, m_Fight.fThrowPitch);
 	if (m_bFireLatched) Hold(COMMAND_ID_FIRING);
-	if (m_bGuardFight || (m_bCurrent && m_Current.sVerb == "fight")) GuardFightEdge();
+	if (m_bGuardFight || (m_bCurrent && m_Current.sVerb == "fight") || SweepFighting()) GuardFightEdge();
 	UpdateStall();
 	ApplyControls();
 	WriteStatus(false);
@@ -1693,6 +1708,23 @@ bool CTestBot::UpdateDamageVolumes(Mover& move, float fEvery)
 
 namespace
 {
+	// The activate state of an object on the client (ACTIVATETYPE::eOn or eOff), or -1 if it has no activate type.
+	int ClientActivateState(HOBJECT hObject)
+	{
+		if (!hObject) return -1;
+		const CActivateObjectHandler::ActivateObjList& lst = CActivateObjectHandler::GetActivateObjectList();
+		for (CActivateObjectHandler::ActivateObjList::const_iterator it = lst.begin(); it != lst.end(); ++it)
+		{
+			if ((*it)->GetHOBJECT() == hObject) return (int)(*it)->m_eState;
+		}
+		return -1;
+	}
+
+	const char* ActivateStateName(int nState)
+	{
+		return nState == ACTIVATETYPE::eOn ? "on" : nState == ACTIVATETYPE::eOff ? "off" : "none";
+	}
+
 	// The names of a "seen" reply line that block a sneak walk.
 	std::string SneakBlockers(const std::string& sLine)
 	{
@@ -1981,6 +2013,13 @@ CTestBot::Mover::State CTestBot::UpdateMoveStep(Mover& move)
 		move.eState = Mover::kArrived;
 		return move.eState;
 	}
+	// A lure moves the player for some seconds. Its step in one frame depends on the frame time, so the 400 test can miss it.
+	if (g_pPlayerMgr->GetMoveMgr()->GetVehicleMgr()->GetPhysicsModel() == PPM_LURE)
+	{
+		move.sNote = Format("a lure carries the player from (%.0f %.0f %.0f)", vPos.x, fFeet, vPos.z);
+		move.eState = Mover::kFailed;
+		return move.eState;
+	}
 	if (vLast.Dist(vPos) > 400.0f)
 	{
 		move.sNote = Format("teleported from (%.0f %.0f %.0f) to (%.0f %.0f %.0f)", vLast.x, vLast.y, vLast.z, vPos.x, fFeet, vPos.z);
@@ -2090,6 +2129,7 @@ CTestBot::Mover::State CTestBot::UpdateMoveStep(Mover& move)
 			return move.eState;
 		}
 		Log(m_bCurrent ? m_Current.sId : "-", "info", "an obstacle on the leg, no grid path: " + move.sNote);
+		if (!bLegLast && PlanGridToNearGoal(move)) return move.eState;
 	}
 	const TestBotNav::PathPoint& point = move.aPoints[move.nNext];
 	const LTVector& w = point.vPos;
@@ -2534,6 +2574,18 @@ void CTestBot::StartCommand(Command& cmd)
 	{
 		cmd.fTimeout = LTMAX(cmd.fTimeout, 180.0f);
 	}
+	else if (v == "sweep")
+	{
+		cmd.fTimeout = LTMAX(cmd.fTimeout, 600.0f);
+	}
+	else if (v == "jumps")
+	{
+		cmd.fTimeout = LTMAX(cmd.fTimeout, 60.0f);
+	}
+	else if (v == "snipe" || v == "stalk")
+	{
+		cmd.fTimeout = LTMAX(cmd.fTimeout, 60.0f);
+	}
 	else if (v == "newgame" || v == "continue")
 	{
 		cmd.fTimeout = LTMAX(cmd.fTimeout, 300.0f);
@@ -2571,6 +2623,15 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 	{
 		sResult = cmd.sRest;
 		return kOk;
+	}
+	if (v == "crash")
+	{
+		// A test of the crash handler of the test runs (InstallTestRunCrashHandler in the engine).
+		g_pLTClient->CPrint("LTBOT crash test: %s", a.empty() ? "segv" : a[0].c_str());
+		if (!a.empty() && Lower(a[0]) == "abort") abort();
+		volatile int* pNull = LTNULL;
+		*pNull = 1;
+		return kFail;
 	}
 	if (v == "state")
 	{
@@ -2727,6 +2788,7 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 		if (!a.empty()) m_bGuard = Lower(a[0]) == "on";
 		if (a.size() >= 2 && IsNumber(a[1])) m_fGuardRadius = (float)atof(a[1].c_str());
 		m_bGuardNoRezzer = std::find(a.begin(), a.end(), std::string("norezzer")) != a.end();
+		m_bGuardDumps = std::find(a.begin(), a.end(), std::string("dumps")) != a.end();
 		m_bGuardHold = std::find(a.begin(), a.end(), std::string("hold")) != a.end();
 		std::vector<std::string>::const_iterator itGap = std::find(a.begin(), a.end(), std::string("friendgap"));
 		m_sGuardFriendGap = itGap != a.end() && itGap + 1 != a.end() ? *(itGap + 1) : std::string();
@@ -2757,6 +2819,7 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 		return kOk;
 	}
 	if (v == "noitem") return NoItemCommand(a, sResult);
+	if (v == "noweapon") return NoWeaponCommand(a, sResult);
 	if (v == "hogbudget") return HogBudgetCommand(a, sResult);
 	if (v == "aura") return AuraCommand(a, sResult);
 	if (v == "tilewait") return TileWaitCommand(cmd, a, sResult);
@@ -3644,6 +3707,7 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 			UpdatePoseAim(cmd);
 			return kRunning;
 		}
+		if (cmd.nStage == 1 && cmd.nPose == -1 && UnreachableObject(cmd, sResult)) return kFail;
 		float fRange = 90.0f;
 		if (cmd.nStage == 1)
 		{
@@ -3754,6 +3818,9 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 				if (pReply && pReply->bDone && pReply->hObject) cmd.hTarget = pReply->hObject;
 				else if (!pReply || pReply->bDone) cmd.nRequest = SendRequest("find " + cmd.sTarget);
 			}
+			// The reticle target comes from the view of the last frame: a new sweep step shows its target one frame later.
+			bool bAimHeld = nStep == cmd.nAimStep;
+			cmd.nAimStep = nStep;
 			HOBJECT hTarget = pTargetMgr->GetTargetObject();
 			bool bOnTarget = hTarget && hTarget == cmd.hTarget;
 			// A visible part can pass its activation to the object (AllowParentActivateOwnership): a switch shows
@@ -3786,7 +3853,7 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 				sResult = Format("%s is out of the activation range at %.0f", cmd.sTarget.c_str(), pTargetMgr->GetTargetRange());
 				return kFail;
 			}
-			if (bOnTarget && fAimTime > 0.1f)
+			if (bOnTarget && bAimHeld && fAimTime > 0.1f)
 			{
 				cmd.nStage = 3;
 				cmd.hPress = hTarget;
@@ -3812,6 +3879,15 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 				cmd.fStageTime = fNow;
 				return kRunning;
 			}
+			// The client sends no activation for a target out of range: it reloads the weapon.
+			if (cmd.hPress && !g_pLTClient->IsCommandOn(COMMAND_ID_ACTIVATE) && !pTargetMgr->IsTargetInRange())
+			{
+				Log(cmd.sId, "info", Format("the press would be out of the activation range at %.0f: aim again", pTargetMgr->GetTargetRange()));
+				cmd.nStage = 2;
+				cmd.fStageTime = fNow;
+				return kRunning;
+			}
+			if (!g_pLTClient->IsCommandOn(COMMAND_ID_ACTIVATE) && cmd.sClass == "BinaryBit") cmd.nBitState = ClientActivateState(cmd.hPress);
 			if (cmd.hTarget) g_pLTClient->GetObjectPos(cmd.hTarget, &cmd.vTarget);
 			if (cmd.bTarget) AimAt(cmd.vAim);
 			if (cmd.nUseHealth < 0)
@@ -3898,8 +3974,10 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 						nNext = i;
 					}
 				}
-				// The player stands still in the window: a loss of health or a long download ends the take.
-				bool bHurt = (float)g_pPlayerStats->GetHealth() < cmd.fValue;
+				// The player stands still in the window: a large loss of health or a long download ends the take. One hit
+				// (15 to 20) does not end it: a core dump decays, and its subroutine is lost (m02-02: the Suffusion of Regular04).
+				const float fHealthNow = (float)g_pPlayerStats->GetHealth();
+				bool bHurt = fHealthNow < cmd.fValue - kTakeHurtLoss || (fHealthNow < cmd.fValue && fHealthNow < kTakeHurtFloor);
 				if (bHurt) Log(cmd.sId, "info", "health falls: close the item window");
 				if (bBusy && !bHurt && fNow - cmd.fStageTime < kTakeMax) return kRunning;
 				if (nNext >= 0 && !bHurt && fNow - cmd.fStageTime < kTakeMax)
@@ -3913,9 +3991,32 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 				g_pDecision->Choose(MAX_DECISION_CHOICES);
 			}
 			else if (fNow - cmd.fStageTime < 0.5f) return kRunning;
+			// The server can drop the press of a bit: the client then sees no new state.
+			std::string sBitState;
+			if (cmd.sClass == "BinaryBit" && cmd.nBitState >= 0 && !cmd.bTransferSeen)
+			{
+				int nNow = ClientActivateState(cmd.hPress);
+				if (nNow == cmd.nBitState)
+				{
+					if (fNow - cmd.fStageTime < kBitStateWait) return kRunning;
+					cmd.nBitPresses++;
+					std::string sWhy = Format("the state of %s stays %s %.1f s after the press %d (range %.0f)", cmd.sTarget.c_str(),
+						ActivateStateName(nNow), kBitStateWait, cmd.nBitPresses, pTargetMgr->GetTargetRange());
+					if (cmd.nBitPresses >= kBitPressesMax)
+					{
+						sResult = "the server took no press: " + sWhy;
+						return kFail;
+					}
+					Log(cmd.sId, "info", sWhy + ": press again");
+					cmd.nStage = 2;
+					cmd.fStageTime = fNow;
+					return kRunning;
+				}
+				sBitState = Format("; state %s -> %s", ActivateStateName(cmd.nBitState), ActivateStateName(nNow));
+			}
 			TestBotPercept::MarkWorldChanged();
 			sResult = "activated " + (cmd.sTarget.empty() ? std::string("the target") : cmd.sTarget) + (cmd.sValue.empty() ? "" : " (" + cmd.sValue + ")") + UseGainText(cmd) + cmd.sSkipped
-				+ (cmd.nApproach > 0 ? ";" + PoseText(cmd) : "");
+				+ sBitState + (cmd.nBitPresses > 0 ? Format(", %d presses", cmd.nBitPresses + 1) : "") + (cmd.nApproach > 0 ? ";" + PoseText(cmd) : "");
 			return kOk;
 		}
 		if (cmd.nStage == 5)
@@ -3957,7 +4058,9 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 			}
 			if (nSlot < 0)
 			{
-				if (cmd.nChosenSlot >= 0 && IsNumber(sItem) && atoi(sItem.c_str()) == cmd.nChosenSlot + 1)
+				// A slot leaves the window after its download. A named item was in a slot at the first activation of
+				// this command, so its absence now is the download (c15: "download P4 submask" failed after a guard fight).
+				if (cmd.nChosenSlot >= 0 && (!IsNumber(sItem) || atoi(sItem.c_str()) == cmd.nChosenSlot + 1))
 				{
 					sResult = Format("downloaded slot %d from %s before a guard fight", cmd.nChosenSlot + 1, cmd.sTarget.c_str());
 					g_pDecision->Choose(MAX_DECISION_CHOICES);
@@ -4137,6 +4240,12 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 			const AMMO* pAmmo = pCurrent ? g_pWeaponMgr->GetAmmo(pCurrent->GetAmmoId()) : LTNULL;
 			sResult = "current " + (pCurrent ? WeaponName(pCurrent->GetWeaponId()) : std::string("none")) + " ammo " +
 				(pAmmo && pAmmo->szName ? pAmmo->szName : "none");
+			if (pAmmo)
+				sResult += Format(" count %u", g_pPlayerStats->GetAmmoCount((uint8)pAmmo->nId));
+			const AMMO* pDiscAmmo = g_pWeaponMgr->GetAmmo("DiscEnergy");
+			if (pDiscAmmo && pDiscAmmo != pAmmo)
+				sResult += Format(", DiscEnergy count %u", g_pPlayerStats->GetAmmoCount((uint8)pDiscAmmo->nId));
+			sResult += Format(", energy %u", g_pPlayerStats->GetEnergy());
 			CWeaponChooser* pChooser = g_pInterfaceMgr->GetWeaponChooser();
 			if (pChooser && pChooser->IsOpen())
 				sResult += " chooser " + WeaponName(pChooser->GetCurrentSelection());
@@ -4166,6 +4275,12 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 		{
 			sResult = "weapon " + WeaponName(cmd.nValue);
 			return kOk;
+		}
+		// m09-01: the game can drop the change request at the end of a shot.
+		if (cmd.nStage < 3 && fElapsed > 1.5f * cmd.nStage && ChangeWeaponAfterShot(cmd.sId, cmd.nValue))
+		{
+			++cmd.nStage;
+			Log(cmd.sId, "info", "the weapon is not " + WeaponName(cmd.nValue) + " yet: the bot asked for the change again");
 		}
 		if (fElapsed > 5.0f)
 		{
@@ -4269,6 +4384,11 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 	if (v == "fight") return UpdateFight(cmd, sResult);
 	if (v == "defend") return DefendExtras(cmd, UpdateDefend(cmd, sResult), sResult);
 	if (v == "holdout") return UpdateHoldout(cmd, sResult);
+	if (v == "sweep") return UpdateSweep(cmd, sResult);
+	if (v == "jumps") return UpdateHop(cmd, sResult);
+	if (v == "snipe") return UpdateSnipe(cmd, sResult);
+	if (v == "stalk") return UpdateStalk(cmd, sResult);
+	if (v == "tally") return UpdateTallyCommand(cmd, sResult);
 	if (v == "explore") return UpdateExplore(cmd, sResult);
 	if (v == "wait-for")
 	{
@@ -4608,6 +4728,7 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 			}
 			cmd.nStage = 1;
 			cmd.fStageTime = fNow;
+			if (v == "save") cmd.nRequest = SendRequest(Format("tally save %d", a.empty() ? 1 : atoi(a[0].c_str())));
 			return kRunning;
 		}
 		double fTime = FileTime(cmd.sValue.c_str());
@@ -4713,7 +4834,15 @@ CTestBot::Status CTestBot::UpdateCommand(Command& cmd, std::string& sResult)
 			return kRunning;
 		}
 		if (!IsPlaying() || RealTime() - cmd.fReal < 1.0) return kRunning;
+		if (v == "load" && !cmd.nRequest)
+		{
+			cmd.nRequest = SendRequest(Format("tally load %d", a.empty() || a[0] == "screen" ? 1 : atoi(a[0].c_str())));
+			return kRunning;
+		}
+		const Reply* pTally = cmd.nRequest ? GetReply(cmd.nRequest) : LTNULL;
+		if (pTally && !pTally->bDone) return kRunning;
 		sResult = Format("loaded, in %s", g_pMissionMgr->GetCurrentWorldName() ? g_pMissionMgr->GetCurrentWorldName() : "?");
+		if (pTally) sResult += "; " + (pTally->bOk ? pTally->sText : std::string("no reply to the tally request"));
 		return kOk;
 	}
 	if (v == "ride")
@@ -5132,6 +5261,7 @@ CTestBot::Command::Command()
 	  vDims(0.0f, 0.0f, 0.0f), vAim(0.0f, 0.0f, 0.0f), vStand(0.0f, 0.0f, 0.0f), nTries(0), nPresses(0), bTarget(false), bStartupWait(false), fValue(0.0f),
 	  fReal(0.0), nValue(0), nChosenSlot(-1), nChooseAgain(0), nUseHealth(-1), nUseEnergy(-1), nUseLast(0), fRiseTime(0.0f), bTransferSeen(false), nMsgSeen(0),
 	  nPose(-2), nApproach(0), fPoseBest(0.0f), fPoseBestTime(0.0f), nAimFlips(0), bAimOn(false), bLiveAim(false), nAimAgain(0),
+	  nAimStep(-1), nBitState(-1), nBitPresses(0),
 	  nPoseChecked(-1), nPoseCheckFrames(0), fPoseCheckMs(0.0), fPoseCheckMaxMs(0.0)
 {
 }
@@ -5325,7 +5455,7 @@ void CTestBot::ReadThreats()
 					t.bStuckBlock = Now() - m_Fight.mapStuckBlock[t.sName] > kStuckBlockTime;
 				}
 				else m_Fight.mapStuckBlock.erase(t.sName);
-				if (IsUndying(t)) continue;
+				if (IsUndying(t) || FightSkips(t)) continue;
 				m_Fight.aEnemies.push_back(t);
 				std::string sKey = t.sWeapon + Format(" %.0f %.0f", t.fRangeMin, t.fRangeMax);
 				if (!m_Fight.mapLogged[sKey])
@@ -5390,6 +5520,8 @@ void CTestBot::ReadThreats()
 					{
 						fi.vVel = (fi.vPos - itLast->second.first) / (Now() - itLast->second.second);
 					}
+					// The first report of a fight gives no speed: count the Finder as moving until a second report.
+					if (fi.vVel.Mag() > kFinderMoving || itLast == m_Fight.mapFinderLast.end()) m_Fight.mapFinderMoved[fi.sName] = Now();
 					m_Fight.mapFinderLast[fi.sName] = std::make_pair(fi.vPos, Now());
 					if (nFields >= 9) NoteFinderDeaths(fi.sName, nDeaths);
 					m_Fight.aFinders.push_back(fi);
@@ -5410,7 +5542,7 @@ void CTestBot::ReadThreats()
 					m_Fight.mapDamageBy[szName] += m_Fight.fPendingDamage;
 					m_Fight.mapLastHitBy[szName] = Now();
 					m_Fight.mapDamageByWeapon[sWeapon] += m_Fight.fPendingDamage;
-					for (size_t f = 0; f < m_Fight.aFinders.size(); ++f) if (m_Fight.aFinders[f].sName == szName) m_Fight.fLastFinderHit = m_Fight.mapFinderHit[szName] = Now();
+					for (size_t f = 0; f < m_Fight.aFinders.size(); ++f) if (m_Fight.aFinders[f].sName == szName) { m_Fight.fLastFinderHit = m_Fight.mapFinderHit[szName] = Now(); NoteFinderBurstHit(szName); }
 					Log(m_bCurrent ? m_Current.sId : "-", "info", Format("%.0f health lost to %s (%s)", m_Fight.fPendingDamage, szName, sWeapon.c_str()));
 					m_Fight.fPendingDamage = 0.0f;
 				}
@@ -5564,6 +5696,7 @@ void CTestBot::UpdatePeek(Command& cmd)
 		if (fi.fHealth <= 0.0f) continue;
 		// The sight test of the server can miss a Finder that hits from the edge of its range (m03-01, bfin05 through glass).
 		if (FinderHitRecently(fi.sName) && !DiscReachesFinder(fi)) pWatcher = &fi;
+		if (FinderBursts(fi.sName)) pWatcher = &fi;
 		if (!fi.bWatches) continue;
 		if (fi.vPos.Dist(m_Fight.vPeekFrom) > kPeekKillReach || !DiscReachesFinder(fi)) pWatcher = &fi;
 	}
@@ -5751,6 +5884,15 @@ bool CTestBot::FinderHitRecently(const std::string& sName)
 	return it != m_Fight.mapFinderHit.end() && Now() - it->second < 2.0f;
 }
 
+bool CTestBot::FinderMovesOnPath(const Finder& fi) const
+{
+	// One report can repeat the last position while the Finder still moves: m03-01 r17 threw 0.4 s after "it moves at 142",
+	// and two discs flew past bfin04.
+	if (fi.vVel.Mag() > kFinderMoving) return true;
+	std::map<std::string, float>::const_iterator it = m_Fight.mapFinderMoved.find(fi.sName);
+	return it != m_Fight.mapFinderMoved.end() && Now() - it->second < kFinderStill;
+}
+
 // A throw with the fire key down makes a disc that follows the view until the key goes up (retail hold-to-fire).
 // Its first steer step (CDisc::SteerToward, retail 0x1003c001) turns it by TurnRate times the frame time: 3 degrees
 // at 12 fps, a body hit in place of a head hit at 1400. With the key up at the throw, the disc flies straight along
@@ -5874,6 +6016,7 @@ CTestBot::Status CTestBot::UpdateFightStep(Command& cmd, std::string& sResult)
 		cmd.nStage = 1;
 		HOBJECT hNone = LTNULL;
 		m_Fight = FightData();
+		MarkNoWeapons();
 		cmd.move.bNoStraight = true;
 		LTVector vStartPos, vStartDims;
 		GetPlayerPos(vStartPos, vStartDims);
@@ -6236,7 +6379,7 @@ CTestBot::Status CTestBot::UpdateFightStep(Command& cmd, std::string& sResult)
 			m_Fight.sFinderAim = fi.sName;
 			break;
 		}
-		if (fi.vVel.Mag() > 20.0f && !FinderHitRecently(fi.sName))
+		if (FinderMovesOnPath(fi) && !FinderHitRecently(fi.sName))
 		{
 			if (!m_Fight.mapLogged["moves " + fi.sName])
 			{
@@ -6617,7 +6760,10 @@ CTestBot::Status CTestBot::UpdateFightStep(Command& cmd, std::string& sResult)
 			Mover::State eMove = UpdateMove(cmd.move);
 			if (eMove == Mover::kFailed || eMove == Mover::kArrived) {
 				m_Fight.nRetreatFails++;
-				StartMove(cmd.move, vItem, 48.0f, Mover::kVolumes, false, false);
+				// m03-01 r17: the planner found no path to PatchRoutine04, 176 away on the same floor (the start is off the AI volumes).
+				bool bStraight = FlatDist(vPos, vItem) < kRetreatStraight && fabsf(vItem.y - vPos.y) < 120.0f;
+				if (bStraight) Log(cmd.sId, "info", Format("no walk path to %s at %.0f: walk straight to it", m_Fight.sRetreatTo.c_str(), FlatDist(vPos, vItem)));
+				StartMove(cmd.move, vItem, 48.0f, bStraight ? Mover::kStraight : Mover::kVolumes, false, false);
 			}
 		}
 		if (bDiscReady && !bBlock && (bDiscThreat || m_bClassic)) Hold(COMMAND_ID_DEFEND);
@@ -8537,9 +8683,30 @@ void CTestBot::PlanPoses(Command& cmd)
 	Log(cmd.sId, "info", Format("activation pose 1 of %u:", (unsigned)cmd.aPoses.size()) + PoseText(cmd) + "; " + sNote);
 }
 
+bool CTestBot::UnreachableObject(const Command& cmd, std::string& sResult) const
+{
+	// m04-02 t97d: every pose of EndlessEnergy01 (2738 away) had no walk path; the walk at the object went straight
+	// off a ledge (a fall of 760). With "reachable" (refill), a far object that no pose can reach is not a walk target.
+	// Without it, the walk at the object stays: m04-03 reaches Health01 this way (campaign-b2: "without a pose, approach 2").
+	bool bReachable = false;
+	for (size_t i = 0; i < cmd.aArgs.size(); ++i) bReachable = bReachable || Lower(cmd.aArgs[i]) == "reachable";
+	if (!bReachable) return false;
+	const float kFarObject = 600.0f;
+	const int kNoPathPoses = 2;	// more pose walks only move the player about (t88a: onto a ledge, then a fall)
+	if (cmd.nNoPathPoses < kNoPathPoses || cmd.nNoPathPoses < (int)cmd.aTriedPoses.size()) return false;
+	LTVector vPos, vDims;
+	GetPlayerPos(vPos, vDims);
+	float fFlat = FlatDist(vPos, cmd.vTarget);
+	if (fFlat < kFarObject) return false;
+	sResult = Format("no walk path to any of %u activation poses, and the object is %.0f away: no straight walk at it",
+		(unsigned)cmd.aTriedPoses.size(), fFlat);
+	return true;
+}
+
 void CTestBot::NextPose(Command& cmd, const std::string& sWhy, bool bApproached)
 {
 	Log(cmd.sId, "info", Format(bApproached ? "pose %d fails: " : "pose %d skipped before the approach: ", cmd.nPose + 1) + sWhy);
+	if (sWhy.compare(0, 12, "no walk path") == 0) cmd.nNoPathPoses++;
 	cmd.aTriedPoses.push_back(cmd.aPoses[cmd.nPose].vFeet);
 	cmd.move = Mover();
 	cmd.nStage = 1;
@@ -8547,8 +8714,9 @@ void CTestBot::NextPose(Command& cmd, const std::string& sWhy, bool bApproached)
 	cmd.nAimFlips = 0;
 	cmd.nAimAgain = 0;
 	cmd.bAimOn = false;
+	std::string sUnused;
 	const size_t kMaxPoses = 6;
-	if (cmd.aTriedPoses.size() < kMaxPoses)
+	if (cmd.aTriedPoses.size() < kMaxPoses && !UnreachableObject(cmd, sUnused))
 	{
 		for (size_t i = (size_t)cmd.nPose + 1; i < cmd.aPoses.size(); ++i)
 		{

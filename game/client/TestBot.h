@@ -142,6 +142,7 @@ class CTestBot
 			int			nValue;
 			int			nChosenSlot;	// the slot that a download chose, or -1. A guard fight does not reset it.
 			int			nChooseAgain;	// download: the presses of the slot after the first one
+			int			nNoPathPoses = 0;	// use: the activation poses that failed with no walk path
 			std::string	sSkipped;	// use: the items of a window that the bot did not take, for the result
 			std::vector<int>	aSlotPSets;	// download: the permission set of each bin slot on the server (0: another item)
 			int			nUseHealth;	// use: the health and the energy before the activation, for the result
@@ -164,6 +165,9 @@ class CTestBot
 			bool		bAimOn;
 			bool		bLiveAim;	// use: the aim point of the pose comes from the live eye
 			int			nAimAgain;	// use: the presses that would go to another object
+			int			nAimStep;	// use: the sweep step of the aim at the last frame, or -1
+			int			nBitState;	// use: the activate state of a binary bit at the press, or -1
+			int			nBitPresses;	// use: the presses that did not change the state of a binary bit
 			std::shared_ptr<TestBotNav::Search>	pPoseSearch;	// use: the grid check of the pose that runs over frames
 			int			nPoseChecked;	// use: the pose of the last grid check, or -1
 			int			nPoseCheckFrames;
@@ -309,6 +313,7 @@ class CTestBot
 			int			nLeanSeenReleases = 0;
 			float		fPeekSince;		// the time of the last hide, or of the last far Finder seen while hidden
 			std::string	sOnly;			// fight only <name> (TestBotFocus.cpp): the one AI that the fight takes as a target
+			std::string	sSkip;			// fight skip <model> (TestBotFocus.cpp): the model that the fight does not count as an enemy
 			bool		bOnlySeen = false;	// an AI of the only name was on the server
 			std::map<std::string, FocusShelf>	mapShelf;	// TestBotFocus.cpp: the AIs that take no damage now
 			float		fShelfUpdate = -1.0f;
@@ -407,6 +412,9 @@ class CTestBot
 			std::map<std::string, float>	mapStuckBlock;
 			std::map<std::string, std::pair<LTVector, float> >	mapFinderLast;	// the last position of each Finder, and its time
 			std::map<std::string, float>	mapFinderHit;	// the time of the last hit of each Finder on the player
+			std::map<std::string, float>	mapFinderMoved;	// the time of the last report of each Finder that moved on its path
+			std::map<std::string, std::pair<int, float> >	mapFinderBurst;	// the hits of each Finder in its last burst, and the time of the first one
+			std::map<std::string, float>	mapFinderBurstLast;	// the time of the last hit of each burst
 		};
 		FightData	m_Fight;
 		// defend: the state of the defence of a point (UpdateDefend).
@@ -507,6 +515,7 @@ class CTestBot
 		void	PlanPoses(Command& cmd);
 		void	NextPose(Command& cmd, const std::string& sWhy, bool bApproached = true);
 		void	UpdatePoseWalk(Command& cmd);
+		bool	UnreachableObject(const Command& cmd, std::string& sResult) const;
 		bool	UpdatePoseCheck(Command& cmd);
 		// Finds an aim point with an activation ray from the live eye, when the eye is not at the pose eye.
 		bool	AimFromLiveEye(Command& cmd);
@@ -530,10 +539,14 @@ class CTestBot
 		Status	Cross(Command& cmd, const std::vector<std::string>& a, std::string& sResult);
 		HOBJECT	DefendTarget(const LTVector& vNode, float& fNodeDist) const;
 		bool	DefendSkips(CCharacterFX* pChar) const;
+		bool	FightSkips(const ThreatInfo& t);
 		// The nearest health item for a retreat under the health floor, or -1.
 		int		FindFloorRetreatItem(const LTVector& vPos);
 		bool	ThrowPending(class CClientWeaponDisc* pDisc);
 		bool	FinderHitRecently(const std::string& sName);
+		bool	FinderMovesOnPath(const Finder& fi) const;
+		void	NoteFinderBurstHit(const std::string& sName);
+		bool	FinderBursts(const std::string& sName) const;
 		bool	FinderTurnedAway(const Finder& fi, const LTVector& vEye, LTVector& vLeadAim);
 		void	UpdatePeek(Command& cmd);
 		void	ParseFinderFightOptions(const std::vector<std::string>& a);
@@ -610,6 +623,8 @@ class CTestBot
 			std::vector<LTVector>	aFloor;
 			float		fUntil = 0.0f, fLastTargets = -1.0f;
 			bool		bFloorDone = false;
+			bool		bBackground = false;	// "bg": the log goes on while the next commands run
+			std::string	sId;
 		};
 		TileLog	m_TileLog;
 		struct TileGate
@@ -638,6 +653,7 @@ class CTestBot
 		TileGate	m_TileGate;
 		Status	TileGateCommand(Command& cmd, const std::vector<std::string>& a, std::string& sResult);
 		Status	TileLogCommand(Command& cmd, const std::vector<std::string>& a, std::string& sResult);
+		void	UpdateTileLogBackground();
 		Status	TileWaitCommand(Command& cmd, const std::vector<std::string>& a, std::string& sResult);
 		Status	WaitForPhase(Command& cmd, const std::vector<std::string>& a, std::string& sResult);
 		Status	WaitForMeet(Command& cmd, const std::vector<std::string>& a, std::string& sResult);
@@ -733,6 +749,11 @@ class CTestBot
 		std::string	m_sGuardFriendGap;	// "guard on <radius> friendgap <units>": the friend margin of the guard fights (m10-02: mp02 near the first fight)
 		bool		m_bGuardHold;	// "guard on <radius> hold": the guard fights take noretreat and nocover
 		bool		m_bGuardNoRezzer;	// "guard on <radius> norezzer": the guard fights go to no security rezzer
+		bool		m_bGuardDumps = false;	// "guard on <radius> dumps": after a guard fight with hits, take the core dumps with items that the player lacks
+		bool		m_bDumpDetour = false;
+		bool		m_bDumpUse = false;		// the detour walks to a core dump (else it waits for the object list)
+		float		m_fDumpPaused = 0.0f;	// the start of the guard fight before the detour
+		Command		m_DumpCmd;
 		uint32		m_nGuardRequest;
 		float		m_fGuardPoll;
 		float		m_fGuardQuietUntil;
@@ -758,6 +779,9 @@ class CTestBot
 		// alarms on (the default): a walk stops near a security rezzer that the player can disable, and a use disables it.
 		void	UpdateAlarms();
 		Status	UpdateAlarmDetour(std::string& sResult);
+		// guard on <radius> dumps (TestBotDumpDetour.cpp).
+		bool	StartDumpDetour();
+		void	UpdateDumpDetour();
 		void	EndAlarmDetour();
 		Status	SetAlarms(const std::vector<std::string>& aArgs, std::string& sResult);
 		void	LogAlarm(const std::string& sRezzer, const std::string& sState, const std::string& sText);
@@ -780,6 +804,8 @@ class CTestBot
 		// cinematics off (the default): the bot presses Space, as a player does, while a Camera that can skip is on.
 		void	UpdateCinematic();
 		void	UpdatePopup();
+		void	UpdateDuplicateDialog();
+		float		m_fDuplicateSince = -1.0f;
 		bool		m_bSkipCinematics;
 		uint32		m_nCameraRequest;
 		float		m_fCameraPoll;
@@ -841,6 +867,164 @@ class CTestBot
 			uint32		nHealthStart = 0;
 		};
 		Holdout		m_Holdout;
+		// sweep <x> <y> <z> <radius> (TestBotSweep.cpp): kill each hostile AI of an area, room by room, and refill the
+		// health and the energy between the fights. tally: the kills and removals of the server count.
+		Status	UpdateSweep(Command& cmd, std::string& sResult);
+		void	StartSweepLine(const std::string& sId, const std::string& sLine, float fTimeout);
+		Status	UpdateTallyCommand(Command& cmd, std::string& sResult);
+		bool	SweepFighting() const;
+		struct Sweep
+		{
+			enum Sub { kNone, kFight, kUse, kWalk, kRoute };
+			LTVector	vCenter = LTVector(0.0f, 0.0f, 0.0f);
+			float		fRadius = 1500.0f;
+			float		fHeight = 600.0f;		// an AI farther up or down from the centre is not in the area
+			float		fFightRadius = 1200.0f;
+			std::string	sMinHealth = "20";
+			float		fHealthWant = 0.6f;		// part of the maximum: under it, a refill comes before the next fight
+			float		fEnergyWant = 0.6f;
+			float		fQuiet = 6.0f;			// no enemy in the area for this time: the area is clear
+			std::set<std::string>	setSkipItems;
+			LTVector	vAnchor = LTVector(0.0f, 0.0f, 0.0f);	// a spot that no Finder sees: the fights start there, and the ICs come
+			bool		bAnchor = false;
+			float		fLure = 20.0f;		// at the anchor, the wait for the ICs before a walk to the nearest one
+			float		fLureTotal = 0.0f;	// the time at the anchor in the lure wait: a run counts it with its waits
+			float		fLureLast = -1.0f;
+			float		fNoRefillUntil = -100.0f;
+			float		fReach = 0.0f;		// away from the anchor, a shooter farther than this sends the player back to the anchor (0: no rule)
+			float		fAnchorSince = -1.0f;
+			int		nAnchorFails = 0;	// failed walks to the anchor in a row
+			bool		bForceHealth = false;	// a fight lost on low health: the refill comes also under fire
+			bool		bFinderHit = false;
+			bool		bToAnchor = false;	// the first walk goes to the anchor, as after a Finder hit
+			bool		bHunting = false;	// after the lure time: walks to the ICs that do not come, until a Finder hit
+			uint32		nPollHealth = 0;
+			bool		bSubItems = false;	// the use sub command goes to a core dump with items
+			std::string	sRouteItem;		// route: an energy item that only a chain of jumps reaches
+			std::vector<LTVector>	aRoute;	// the floor start, then each block up to the top
+			std::vector<std::string>	aRouteLines;
+			size_t		nRouteLine = 0;
+			int			nRouteFails = 0;
+			int			nRoutes = 0;
+			std::string	sHitBy;		// the last IC that took health from the player
+			int			nFinderHits = 0;
+			int			nUselessFights = 0;
+			float		fFightDamage = 0.0f;
+			float		fDamageTime = -100.0f;	// the last damage that the running fight dealt
+			Sub			eSub = kNone;
+			Command		sub;
+			std::string	sSubTarget;
+			int			nSubs = 0;
+			uint32		nThreats = 0;
+			float		fPoll = -100.0f;
+			bool		bFresh = false;
+			std::string	sThreats;
+			uint32		nTally = 0;
+			int			nKilledStart = -1;
+			int			nRemovedStart = -1;
+			bool		bEnding = false;
+			float		fQuietSince = -1.0f;
+			float		fLastFightEnd = -100.0f;
+			std::string	sLastFightTarget;
+			int			nEmptyFights = 0;
+			std::map<std::string, int>	mapWalkFails;
+			std::set<std::string>	setUnreachable;
+			std::set<std::string>	setBadItems;
+			int			nFights = 0;
+			int			nUses = 0;
+			int			nWalks = 0;
+			uint32		nHealthStart = 0;
+			uint32		nLowHealth = 0;
+			std::string	sNoItemLogged;
+		};
+		Sweep		m_Sweep;
+		// hop <x> <y> <z> [<x> <y> <z>]... (TestBotParkour.cpp): a chain of jumps from block to block, each landing checked.
+		Status	UpdateHop(Command& cmd, std::string& sResult);
+		struct Hop
+		{
+			std::vector<LTVector>	aPoints;
+			float		fRadius = 30.0f;
+			int			nTries = 3;		// the walks to one point, before the command fails
+			size_t		nNext = 0;
+			int			nTry = 0;
+			int			nRetries = 0;
+			float		fLastFloor = 0.0f;	// the height of the block of the last landing
+			float		fEndTime = -1.0f;
+			float		fStillSince = -1.0f;	// the player stops before the next jump
+		};
+		Hop			m_Hop;
+		// noweapon <name>... | clear (TestBotSweep.cpp): the fights do not change to these weapons.
+		Status	NoWeaponCommand(const std::vector<std::string>& a, std::string& sResult);
+		void	MarkNoWeapons();
+		std::set<std::string>	m_setNoWeapons;
+		// snipe <finder> (TestBotSweep.cpp): the weapon in the hand fires at a Finder while it sees the player, until it is down.
+		Status	UpdateSnipe(Command& cmd, std::string& sResult);
+		struct Snipe
+		{
+			std::string	sFinder;
+			LTVector	vFinder = LTVector(0.0f, 0.0f, 0.0f);
+			bool		bKnown = false;
+			bool		bSees = false;
+			bool		bFiring = false;
+			int			nBursts = 0;
+			float		fBurstStart = 0.0f;
+			LTVector	vWalk = LTVector(0.0f, 0.0f, 0.0f);
+			bool		bWalk = false;
+			bool		bFollow = false;	// follow: the walk goes to the floor under the live position of the Finder
+			bool		bBackOff = false;	// the player walks out of the blast radius of the Finder
+			uint32		nThreats = 0;
+			float		fPoll = -100.0f;
+		};
+		Snipe		m_Snipe;
+		// stalk <name>... (TestBotStalk.cpp): the PRod kills patrol ICs from behind, before they are alert.
+		Status	UpdateStalk(Command& cmd, std::string& sResult);
+		void	ReadStalkThreats(Command& cmd, const std::string& sText, const LTVector& vPos, float fStep);
+		int		PickStalkTarget(const LTVector& vPos) const;
+		std::string	StalkSummary(const Command& cmd) const;
+		struct StalkTarget
+		{
+			std::string	sName, sKey;
+			LTVector	vPos = LTVector(0.0f, 0.0f, 0.0f);
+			LTVector	vFace = LTVector(0.0f, 0.0f, 1.0f);	// the walk direction of the AI, else its torso forward
+			float		fHalf = 0.0f;
+			float		fFacing = 0.0f;	// the cosine between vFace and the line to the player
+			bool		bWalks = false;
+			bool		bKnown = false;
+			bool		bListed = false;
+			bool		bDead = false;
+			bool		bLos = false;
+			bool		bInView = false;
+			bool		bAlert = false;
+			float		fAlertDist = 0.0f;
+			float		fViewTime = 0.0f;
+			bool		bViewLogged = false;
+			float		fStrikeStart = -1.0f;
+		};
+		struct Stalk
+		{
+			std::vector<StalkTarget>	aTargets;
+			int			nCurrent = -1;
+			float		fBehind = 90.0f;
+			bool		bBelow = false;	// below <y>: a target with its floor over y comes last (m02-02: the deck in the sight of Finder02)
+			float		fBelow = 0.0f;
+			LTVector	vGoal = LTVector(0.0f, 0.0f, 0.0f);
+			bool		bStrike = false;
+			float		fFireTime = 0.0f;
+			float		fLastFrame = 0.0f;
+			float		fFinderTime = 0.0f;
+			float		fSneakTime = 0.0f;
+			bool		bFinderLogged = false;
+			int			nSwitches = 0;
+			int			nPlans = 0;
+			int			nWalkFails = 0;
+			int			nAnswers = 0;
+			uint32		nStartHealth = 0;
+			uint32		nStartEnergy = 0;
+			uint32		nThreats = 0;
+			float		fPoll = -100.0f;
+			float		fLastSample = -1.0f;
+		};
+		Stalk		m_Stalk;
 		// Energy rules of the walks (TestBotEnergy.cpp): no fight without a weapon that can fight, and a detour to an energy item.
 		bool	IsArmed(std::string& sWhy) const;
 		bool	HasAmmoDamageWeapon() const;
@@ -952,6 +1136,7 @@ class CTestBot
 		// The log prefix of a grid plan for one leg. On an AI volume path it is a fallback: it counts it.
 		std::string	LegFallback(Mover& move, const std::string& sWhy);
 		bool	PlanGrid(Mover& move, const LTVector& vGoal, bool bFloorGoal, std::vector<TestBotNav::PathPoint>& aPath);
+		bool	PlanGridToNearGoal(Mover& move);
 		Mover::State	UpdateMove(Mover& move);
 		Mover::State	UpdateMoveStep(Mover& move);
 		// Asks the server for the damage volumes now and then, and gives the answer to TestBotNav. True after an answer.

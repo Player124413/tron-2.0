@@ -332,6 +332,9 @@ add_library(${PROJECT_NAME} SHARED
     TestBotOutrun.cpp
     TestBotLean.cpp
     TestBotCover.cpp
+    TestBotDumpDetour.cpp
+    TestBotDuplicate.cpp
+    TestBotNearGoal.cpp
     TestBotBoss.cpp
     TestBotRide.cpp
     TestBotRideVia.cpp
@@ -346,6 +349,9 @@ add_library(${PROJECT_NAME} SHARED
     TestBotUndying.cpp
     TestBotStall.cpp
     TestBotEnergy.cpp
+    TestBotSweep.cpp
+    TestBotStalk.cpp
+    TestBotParkour.cpp
     SpectatorObjectFX.cpp
     LightCyclePlanner.cpp
     ../shared/CircuitButeMgr.cpp
