@@ -10,7 +10,13 @@
 #include <stdio.h>
 #include <dirent.h>
 
+#if defined(__ANDROID__)
+// Bionic keeps ino_t 32-bit on the 32-bit ABI even when off_t/stat use their 64-bit variants.
+// Check the large-file API that this file actually depends on without rejecting that ABI.
+static_assert(sizeof(off_t) == 8, "build Android with -D_FILE_OFFSET_BITS=64 for 64-bit file sizes");
+#else
 static_assert(sizeof(ino_t) == 8 && sizeof(off_t) == 8, "build with -D_FILE_OFFSET_BITS=64: readdir and stat must read 64-bit inodes and sizes");
+#endif
 #include "sysfile.h"
 #include "de_memory.h"
 #include "dutil.h"
