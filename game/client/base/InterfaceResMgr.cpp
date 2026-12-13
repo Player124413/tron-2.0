@@ -327,7 +327,7 @@ LTBOOL CInterfaceResMgr::InitFonts()
 #ifdef __ANDROID__
 		// The Zog Russian archive carries its Cyrillic atlas as BFF/XTD, while the base layout
 		// names the Western FFB/DTX fonts. Select the replacement only when its string table is mounted.
-		if (bRussianResources)
+		if (bRussianResources && !m_bEnglish)
 			strcpy(szTronFont, "Interface\\Fonts\\TwenCen_20.BFF");
 #endif
 		size_t nLen = strlen(szTronFont);
@@ -345,10 +345,10 @@ LTBOOL CInterfaceResMgr::InitFonts()
 #ifdef __ANDROID__
 			// The community Russian archive's BFF is not in the legacy FFB layout.
 			// Use Android's bundled Roboto through FreeType; it contains Cyrillic.
-			if (bRussianResources)
+			if (bRussianResources && !m_bEnglish)
 			{
-				// Russian labels and hints are longer than the original English UI;
-				// reduce the fallback face slightly to keep them inside fixed panels.
+				// The Russian archive has Cyrillic labels but its bitmap atlas is not
+				// readable by this engine; use Android's Cyrillic-capable fallback.
 				uint8 nRussianSize = (uint8)((nPtSize * 4) / 5);
 				if (nRussianSize < 8) nRussianSize = 8;
 				pFont = CreateFont("/system/fonts/Roboto-Regular.ttf", "Roboto", nRussianSize);

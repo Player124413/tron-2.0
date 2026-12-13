@@ -176,7 +176,7 @@ CUI_RESULTTYPE CUIPolyString_Impl::SetCharScreenWidth(uint8 width)
 	if (!m_Valid) return CUIR_INVALID_POLYSTRING;
 
 #ifdef __ANDROID__
-	width = (uint8)((width * 2) / 3);
+	width = (uint8)((width * 85) / 100);
 #endif
 	m_CharScreenWidth  = width;
 
@@ -192,7 +192,7 @@ CUI_RESULTTYPE CUIPolyString_Impl::SetCharScreenHeight(uint8 height)
 	if (!m_Valid) return CUIR_INVALID_POLYSTRING;
 
 #ifdef __ANDROID__
-	height = (uint8)((height * 2) / 3);
+	height = (uint8)((height * 85) / 100);
 #endif
 	m_CharScreenHeight = height;
 
@@ -208,11 +208,11 @@ CUI_RESULTTYPE CUIPolyString_Impl::SetCharScreenSize(uint8 height, uint8 width)
 	if (!m_Valid) return CUIR_INVALID_POLYSTRING;
 
 #ifdef __ANDROID__
-	height = (uint8)((height * 2) / 3);
+	height = (uint8)((height * 85) / 100);
 #endif
 	m_CharScreenHeight = height;
 #ifdef __ANDROID__
-	width = (uint8)((width * 2) / 3);
+	width = (uint8)((width * 85) / 100);
 #endif
 	m_CharScreenWidth  = width;
 
