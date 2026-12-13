@@ -347,7 +347,11 @@ LTBOOL CInterfaceResMgr::InitFonts()
 			// Use Android's bundled Roboto through FreeType; it contains Cyrillic.
 			if (bRussianResources)
 			{
-				pFont = CreateFont("/system/fonts/Roboto-Regular.ttf", "Roboto", nPtSize);
+				// Russian labels and hints are longer than the original English UI;
+				// reduce the fallback face slightly to keep them inside fixed panels.
+				uint8 nRussianSize = (uint8)((nPtSize * 4) / 5);
+				if (nRussianSize < 8) nRussianSize = 8;
+				pFont = CreateFont("/system/fonts/Roboto-Regular.ttf", "Roboto", nRussianSize);
 				fprintf(stderr, "LTFONT: Android Cyrillic fallback Roboto result=%s\\n", pFont ? "ok" : "failed");
 			}
 #endif

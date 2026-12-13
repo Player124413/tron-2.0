@@ -229,8 +229,8 @@ public class LauncherActivity extends Activity {
     private void showAboutDialog() {
         if (isFinishing()) return;
         String credits = tr(
-                "Android port by Player1444.\nTelegram: https://t.me/player1444ports\n\nThis Android port would not exist without the original Tron 2.0 project. Thank you, Mheaus and everyone who contributed:\nhttps://github.com/Mheaus/tron-2.0",
-                "Android-порт: Player1444.\nTelegram: https://t.me/player1444ports\n\nБез исходного проекта Tron 2.0 этого Android-порта не существовало бы. Спасибо Mheaus и всем участникам проекта:\nhttps://github.com/Mheaus/tron-2.0");
+                "Android port by Player1444.\nTelegram: https://t.me/player1444ports\n\nThanks to Mheaus and everyone behind the original Tron 2.0 project. This Android port would not exist without their work:\nhttps://github.com/Mheaus/tron-2.0",
+                "Android-порт: Player1444.\nTelegram: https://t.me/player1444ports\n\nСпасибо Mheaus и всем участникам исходного проекта Tron 2.0. Без их работы Android-порта бы не было:\nhttps://github.com/Mheaus/tron-2.0");
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(tr("About the port", "Об Android-порте"))
                 .setMessage(credits)

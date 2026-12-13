@@ -365,6 +365,62 @@ namespace
 		g_pLTClient->CPrint("Read %u strings from %s for the IDs that libCRes lacks.", (uint32)s_Table.size(), kRetailResourceFile);
 		return s_Table;
 	}
+
+	const char* RussianCustomText(int nId)
+	{
+		switch (nId)
+		{
+			case 2558: return "Включить EAX";
+			case 2559: return "Включает расширенные звуковые эффекты EAX.";
+			case 30113: return "Камера светового цикла от третьего лица";
+			case 30114: return "Включает вид камеры от третьего лица при управлении световым циклом.";
+			case 30115: return "Скорость камеры светового цикла";
+			case 30116: return "Настройка скорости камеры светового цикла.";
+			case 30117: return "Задержка камеры светового цикла";
+			case 30118: return "Настройка задержки камеры светового цикла.";
+			case 30119: return "Диалоги во время гонки";
+			case 30120: return "Включает диалоги во время гонки на световых циклах.";
+			case 1365: return "Следующий тип боеприпасов";
+			case 1369: return "Показать компас";
+			case 1372: return "Перемещение тела";
+			case 1373: return "Фонарик";
+			case 1374: return "Радио";
+			case 1375: return "Предыдущее оружие";
+			case 1327: return "Компас";
+			case 1331: return "Перемещение тела";
+			case 1332: return "Фонарик";
+			case 1333: return "Радио";
+			case 1334: return "Предыдущее оружие";
+			case 30034: return "Ручное управление камерой светового цикла";
+			case 30035: return "Переключить камеру светового цикла";
+			case 30045: return "Включить ручное управление камерой светового цикла";
+			case 30046: return "Переключить камеру светового цикла";
+			case 30106: return "Показать результаты матча";
+			case 30107: return "Просмотр файлов справки";
+			case 30108: return "Просмотр почты";
+			case 30109: return "Командный разговор";
+			case 30110: return "Показать результаты матча";
+			case 30111: return "Просмотр файлов справки";
+			case 30112: return "Просмотр почты";
+			case 765: return "Тип игры";
+			default: return LTNULL;
+		}
+	}
+
+	std::string Utf8ToCodePage1251(const char* pText)
+	{
+		std::string out;
+		for (const unsigned char* p = (const unsigned char*)pText; *p;)
+		{
+			uint32 c;
+			if (*p < 0x80) { c = *p++; }
+			else if ((*p & 0xE0) == 0xC0 && p[1]) { c = ((*p & 0x1F) << 6) | (p[1] & 0x3F); p += 2; }
+			else if ((*p & 0xF0) == 0xE0 && p[1] && p[2]) { c = ((*p & 0x0F) << 12) | ((p[1] & 0x3F) << 6) | (p[2] & 0x3F); p += 3; }
+			else { out.push_back('?'); ++p; continue; }
+			out.push_back(c <= 0xFFFF ? ToCodePage1251((uint16)c) : '?');
+		}
+		return out;
+	}
 }
 
 namespace
@@ -374,6 +430,24 @@ namespace
 	// string-table IDs instead of displaying unrelated strings at the same IDs.
 	int RussianResourceId(int nGameId)
 	{
+		// The current control/resource headers preserve contiguous ranges, while
+		// the Russian executable uses the older compact ranges for control names.
+		if (nGameId >= 1284 && nGameId <= 1325) return nGameId - 84;
+		if (nGameId >= 1335 && nGameId <= 1363) return nGameId - 135;
+		if (nGameId == 1326 || nGameId == 1368) return 1253;
+		if (nGameId == 1328 || nGameId == 1370) return 1247;
+		if (nGameId == 1329 || nGameId == 1371) return 1248;
+		if (nGameId == 1330) return 1249;
+		if (nGameId == 1325 || nGameId == 1364) return 1241;
+		if (nGameId == 1323 || nGameId == 1366) return 1239;
+		if (nGameId == 1324 || nGameId == 1367) return 1240;
+		if (nGameId == 30100) return 1205;
+		if (nGameId == 30101) return 1206;
+		if (nGameId == 30102) return 1249;
+		if (nGameId == 30103) return 1208;
+		if (nGameId == 30104) return 1228;
+		if (nGameId == 30105) return 1239;
+		if (nGameId == 1394) return 1224; // team chat action
 		switch (nGameId)
 		{
 			// Menu labels.
@@ -392,12 +466,21 @@ namespace
 			case IDS_MOUSE:          return 87;
 			case IDS_JOYSTICK:       return 88;
 			case IDS_CONTROLS:       return 21;
-			case IDS_GAME_OPTIONS:   return 24;
-			case IDS_PERFORMANCE:    return 11;
-			case IDS_JOYSTICK_USE:   return 15;
 			case IDS_RESTOREDEFAULTS:return 89;
 			case IDS_CONFIGURE:      return 90;
 			case IDS_PROFILE:        return 110;
+			case IDS_RENAME:         return 136;
+			case IDS_PROFILE_LIST:   return 122;
+			case IDS_56K:            return 112;
+			case IDS_CABLE:          return 113;
+			case IDS_DSL:            return 114;
+			case IDS_T1:             return 115;
+			case IDS_T3:             return 116;
+			case IDS_BANDWIDTH_CYCLE:return 117;
+			case IDS_HELP_BANDWIDTH_CYCLE: return 118;
+			case IDS_SCORE:          return 119;
+			case IDS_HELP_BANDWIDTH_EDIT: return 120;
+			case IDS_BANDWIDTH_EDIT: return 121;
 			case IDS_RESUME:         return 123;
 			case IDS_CONTINUE_GAME:  return 124;
 
@@ -417,6 +500,7 @@ namespace
 			case IDS_TITLE_MOUSE:            return 14;
 			case IDS_TITLE_JOYSTICK:         return 15;
 			case IDS_TITLE_PROFILE:          return 18;
+			case IDS_TITLE_PLAYER:           return 19;
 			case IDS_TITLE_CONTROLS:         return 21;
 			case IDS_TITLE_CONFIGURE:        return 22;
 			case IDS_TITLE_MULTI:            return 23;
@@ -453,7 +537,111 @@ namespace
 			case IDS_NORMALTURN:             return 93;
 			case IDS_FASTTURN:               return 94;
 			case IDS_LOOKUP:                 return 95;
+			case IDS_HEADBOB:                return 126;
+			case IDS_WEAPONSWAY:             return 127;
+			case IDS_PICKUP_MSG_DUR:         return 131;
+			case IDS_PLAYER_SETUP:           return 224;
+			case IDS_OPTION_NAME:             return 392;
+			case IDS_OPTION_VALUE:            return 393;
+			case IDS_MOVE_CONTROLS:          return 367;
+			case IDS_INV_CONTROLS:           return 240;
+			case IDS_VIEW_CONTROLS:          return 241;
+			case IDS_MISC_CONTROLS:          return 242;
+			case IDS_DISPLAY_SUBTITLES:      return 247;
+			case IDS_GAME_OPTIONS:           return 392;
+			case IDS_GAME_TYPE:              return 388;
+			case IDS_PERFORMANCE:            return 273;
+			case IDS_SFX:                    return 275;
+			case IDS_POLYGRIDBUMP:           return 277;
+			case IDS_POLYGRIDFRES:           return 279;
+			case IDS_TEXTURE_RES:            return 281;
+			case IDS_BILINEAR:               return 285;
+			case IDS_SHADOWS:                return 287;
+			case IDS_DETAILLEVEL:            return 273;
+			case IDS_SOUND_MUSICENABLED:     return 339;
+			case IDS_SOUND_MUSICVOL:         return 340;
+			case IDS_SOUND_FX:               return 341;
+			case IDS_SOUND_FXVOL:            return 342;
+			case IDS_SOUND_QUALITY:          return 343;
+			case IDS_MUSIC_QUALITY:          return 546;
+			case IDS_SOUND_NONE:             return 344;
+			case IDS_SOUND_IMA:              return 345;
+			case IDS_LOW:                    return 346;
+			case IDS_MEDIUM:                 return 347;
+			case IDS_HIGH:                   return 348;
+			case IDS_CUSTOMIZED:             return 349;
+			case IDS_MOUSE_MOUSELOOK:        return 350;
+			case IDS_MOUSE_LOOKSPRING:       return 351;
+			case IDS_MOUSE_INVERTYAXIS:      return 352;
+			case IDS_MOUSE_SENSITIVITY:      return 353;
+			case IDS_MOUSE_INPUTRATE:        return 354;
+			case IDS_MOUSE_LEFTBUTTON:       return 355;
+			case IDS_MOUSE_MIDDLEBUTTON:     return 356;
+			case IDS_MOUSE_RIGHTBUTTON:      return 357;
+			case IDS_JOYSTICK_USE:           return 358;
+			case IDS_JOYSTICK_TURN:          return 359;
+			case IDS_JOYSTICK_LOOK:          return 360;
+			case IDS_JOYSTICK_MOVE:          return 361;
+			case IDS_JOYSTICK_STRAFE:        return 362;
+			case IDS_JOYSTICK_BUTTONNUM:     return 363;
+			case IDS_JOYSTICK_AXIS:          return 364;
+			case IDS_JOYSTICK_ACTION:        return 365;
+			case IDS_DISPLAY_BITDEPTH:       return 372;
+			case IDS_ANTIALIAS:              return 373;
+			case IDS_GAMMA:                  return 125;
+			case IDS_VSYNC:                  return 538;
+			case IDS_DISPLAY_CURRENTMODE:    return 331;
+			case IDS_HARDWARE_CURSOR:        return 588;
+			case IDS_SPEECH_FXVOL:           return 467;
+			case IDS_DISPLAY_RENDERER:       return 380;
+			case IDS_ADVCONTROLS_RUNLOCK:    return 374;
+			case IDS_NEW_EASY:               return 375;
+			case IDS_NEW_MEDIUM:             return 376;
+			case IDS_NEW_HARD:               return 377;
+			case IDS_DISPLAY_RESOLUTION:     return 381;
+			case 30020:                      return 382; // IDS_TRON_DIFFICULTY
 			case IDS_HELP_PROFILE:           return 111;
+			case IDS_HELP_SOUNDVOL:          return 181;
+			case IDS_HELP_SOUNDQUAL:         return 182;
+			case IDS_HELP_SETCONTROL:        return 174;
+			case IDS_HELP_CUSTOMCONTROLS:    return 175;
+			case IDS_HELP_MOUSE:             return 176;
+			case IDS_HELP_JOYSTICK:          return 177;
+			case IDS_HELP_ADVCONTROLS:       return 178;
+			case IDS_HELP_RESTORE:            return 179;
+			case IDS_HELP_SPEECHVOL:         return 468;
+			case IDS_HELP_GAME_OPTIONS:      return 246;
+			case IDS_HELP_PERFORMANCE:       return 274;
+			case IDS_HELP_SFX:               return 276;
+			case IDS_HELP_POLYGRIDBUMP:      return 278;
+			case IDS_HELP_POLYGRIDFRES:      return 280;
+			case IDS_HELP_TEXTURE_RES:       return 282;
+			case IDS_HELP_BILINEAR:          return 286;
+			case IDS_HELP_DETAILLEVEL:       return 157;
+			case IDS_HELP_MUSIC:             return 183;
+			case IDS_HELP_MUSICVOL:          return 184;
+			case IDS_HELP_MOUSELOOK:         return 193;
+			case IDS_HELP_MOUSE_SENSE:       return 194;
+			case IDS_HELP_MOUSE_INPUT:       return 195;
+			case IDS_HELP_MOUSE_BUTTON:      return 196;
+			case IDS_HELP_NORMALTURN:        return 197;
+			case IDS_HELP_FASTTURN:          return 198;
+			case IDS_HELP_LOOKUP:            return 199;
+			case IDS_HELP_HEADBOB:           return 128;
+			case IDS_HELP_WEAPONSWAY:        return 129;
+			case IDS_HELP_PICKUP_MSG_DUR:    return 130;
+			case IDS_HELP_VSYNC:             return 539;
+			case IDS_HELP_HARDWARE_CURSOR:   return 589;
+			case IDS_HELP_SUBTITLES:         return 255;
+			case IDS_HELP_RUNLOCK:           return 160;
+			case IDS_HELP_SOUNDFX:           return 180;
+			case IDS_HELP_USEJOYSTICK:       return 186;
+			case IDS_HELP_INVERTAXIS:        return 187;
+			case IDS_HELP_DEADZONE:          return 188;
+			case IDS_HELP_ANALOG:            return 189;
+			case IDS_HELP_JOY_SENSE:         return 190;
+			case IDS_HELP_JOY_CENTER:        return 191;
+			case IDS_HELP_INVERTY:           return 192;
 			case IDS_HELP_SINGLEPLAYER:      return 140;
 			case IDS_HELP_MULTIPLAYER:       return 141;
 			case IDS_HELP_OPTIONS:           return 142;
@@ -480,6 +668,15 @@ namespace
 uint32 LoadRussianString(int nId, char* pBuf, uint32 nBufLen)
 {
 	if (!pBuf || !nBufLen) return 0;
+	if (const char* pCustom = RussianCustomText(nId))
+	{
+		std::string text = Utf8ToCodePage1251(pCustom);
+		uint32 nCopy = (uint32)text.size();
+		if (nCopy >= nBufLen) nCopy = nBufLen - 1;
+		memcpy(pBuf, text.data(), nCopy);
+		pBuf[nCopy] = '\0';
+		return nCopy;
+	}
 	const std::unordered_map<int, std::string>& table = GetRussianTable();
 	auto it = table.find(RussianResourceId(nId));
 	if (it == table.end()) return 0;
