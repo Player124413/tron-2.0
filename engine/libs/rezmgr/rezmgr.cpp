@@ -610,6 +610,18 @@ CRezItm* CRezDir::GetRez(REZNAME sRes, REZTYPE nType) {
 
 
 //---------------------------------------------------------------------------------------------------
+// Some community REZ tools write the extension's fourcc bytes in display order, while the
+// original RezMgr writes StrToType's reversed byte order. Keep standard lookup first, then
+// accept the raw extension form for those archives (e.g. CRES.LLD stored as type bytes "LLD").
+static REZTYPE RawExtensionType(const char* sExtension)
+{
+	REZTYPE nType = 0;
+	BYTE* pType = (BYTE*)&nType;
+	for (size_t i = 0; sExtension[i] && i < sizeof(nType); ++i)
+		pType[i] = (BYTE)toupper((unsigned char)sExtension[i]);
+	return nType;
+}
+
 CRezItm* CRezDir::GetRezFromUnixName(char* sUnixName)
 {
     size_t nLen = strlen(sUnixName);
@@ -628,6 +640,8 @@ CRezItm* CRezDir::GetRezFromUnixName(char* sUnixName)
     if(ext)
         nType = m_pRezMgr->StrToType(ext);
     CRezItm *ret = GetRez(fname, nType);
+    if (!ret && ext)
+        ret = GetRez(fname, RawExtensionType(ext));
     delete[] fname;
     return ret;
 }
@@ -666,8 +680,12 @@ CRezItm* CRezDir::GetRezFromDosName(char* sDosName) {
 	else nType = 0;
   }
 
-  // call the normal GetRez function
-  return GetRez(fname,nType);
+  // Try the standard RezMgr type code first. A few community archives store the
+  // extension bytes in display order instead, so retry that representation if needed.
+  CRezItm* pItem = GetRez(fname,nType);
+  if (!pItem && !bExtensionTooLong && ext[0])
+    pItem = GetRez(fname,RawExtensionType(sExt));
+  return pItem;
 };
 
 //---------------------------------------------------------------------------------------------------
