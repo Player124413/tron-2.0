@@ -19,6 +19,9 @@
 #endif // LITHTECH_ESD
 
 #include "bdefs.h"
+#ifdef __ANDROID__
+#include <stdio.h>
+#endif
 
 #include "build_options.h"
 
@@ -290,7 +293,15 @@ LTRESULT CClientMgr::Init(const char **resTrees, uint32 nResTrees, uint32 nNumCo
     memcpy((void*)m_ResTrees, resTrees, sizeof(m_ResTrees));
     m_nResTrees = nResTrees;
 
+#ifdef __ANDROID__
+    fprintf(stderr, "LTREZ: mounting %u archive(s)\n", nResTrees);
+    for (uint32 i = 0; i < nResTrees; ++i)
+        fprintf(stderr, "LTREZ: tree[%u]='%s'\n", i, resTrees[i]);
+#endif
     client_file_mgr->AddResourceTrees(resTrees, nResTrees, treeTypes, &nTreesLoaded);
+#ifdef __ANDROID__
+    fprintf(stderr, "LTREZ: file manager mounted %d archive(s)\n", nTreesLoaded);
+#endif
     if (nTreesLoaded == 0)
     {
         SetupError(LT_CANTLOADGAMERESOURCES, resTrees[0]);

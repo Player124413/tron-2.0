@@ -50,6 +50,7 @@ import org.json.JSONObject;
  */
 public class LauncherActivity extends Activity {
     private static final String TAG = "Tron2";
+    private static final String ABOUT_NOTICE_VERSION = "2";
     private static final String RELEASE_API = "https://api.github.com/repos/Player124413/tron-2.0/releases/latest";
     private static final long UPDATE_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L;
     private static final int REQUEST_TREE = 1;
@@ -80,7 +81,8 @@ public class LauncherActivity extends Activity {
         super.onCreate(savedInstanceState);
         buildUi();
         refresh();
-        if (!getSharedPreferences("launcher", MODE_PRIVATE).getBoolean("about_shown", false)) {
+        if (!ABOUT_NOTICE_VERSION.equals(getSharedPreferences("launcher", MODE_PRIVATE)
+                .getString("about_notice_version", ""))) {
             mUi.postDelayed(this::showAboutDialog, 400);
         } else {
             mUi.postDelayed(() -> checkForUpdates(false), 700);
@@ -227,8 +229,8 @@ public class LauncherActivity extends Activity {
     private void showAboutDialog() {
         if (isFinishing()) return;
         String credits = tr(
-                "Android port made by Player1444.\nTelegram channel: https://t.me/player1444ports\n\nHuge thanks to Mheaus and the original Tron 2.0 repository:\nhttps://github.com/Mheaus/tron-2.0",
-                "Android-порт сделан Player1444.\nTelegram-канал: https://t.me/player1444ports\n\nОгромное спасибо Mheaus и исходному репозиторию Tron 2.0:\nhttps://github.com/Mheaus/tron-2.0");
+                "Android port by Player1444.\nTelegram: https://t.me/player1444ports\n\nThis Android port would not exist without the original Tron 2.0 project. Thank you, Mheaus and everyone who contributed:\nhttps://github.com/Mheaus/tron-2.0",
+                "Android-порт: Player1444.\nTelegram: https://t.me/player1444ports\n\nБез исходного проекта Tron 2.0 этого Android-порта не существовало бы. Спасибо Mheaus и всем участникам проекта:\nhttps://github.com/Mheaus/tron-2.0");
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(tr("About the port", "Об Android-порте"))
                 .setMessage(credits)
@@ -242,7 +244,8 @@ public class LauncherActivity extends Activity {
             }
         });
         dialog.setOnDismissListener(d -> {
-            getSharedPreferences("launcher", MODE_PRIVATE).edit().putBoolean("about_shown", true).apply();
+            getSharedPreferences("launcher", MODE_PRIVATE).edit()
+                    .putString("about_notice_version", ABOUT_NOTICE_VERSION).apply();
             checkForUpdates(false);
         });
         dialog.show();

@@ -303,6 +303,16 @@ LTBOOL CInterfaceResMgr::InitFonts()
 #ifdef __ANDROID__
     fprintf(stderr, "LTFONT: configured fonts=%d, language='%s'\n", nNumFonts, LoadTempString(IDS_GAME_LANGUAGE));
 #endif
+	bool bRussianResources = false;
+#ifdef __ANDROID__
+	ILTStream* pRussianResources = LTNULL;
+	if (g_pLTClient->OpenFile("CRES.LLD", &pRussianResources) == LT_OK && pRussianResources)
+	{
+		pRussianResources->Release();
+		bRussianResources = true;
+	}
+	fprintf(stderr, "LTFONT: Russian resource archive %s\n", bRussianResources ? "available" : "not mounted");
+#endif
 	char szFontName[_MAX_PATH];
 	char szFontFace[_MAX_PATH];
 	for (int i = 0; i < nNumFonts; i++)
@@ -314,6 +324,12 @@ LTBOOL CInterfaceResMgr::InitFonts()
 		CUIFont *pFont = LTNULL;
 		char szTronFont[_MAX_PATH];
 		g_pLayoutMgr->GetTronFontFile( i, szTronFont, sizeof( szTronFont ));
+#ifdef __ANDROID__
+		// The Zog Russian archive carries its Cyrillic atlas as BFF/XTD, while the base layout
+		// names the Western FFB/DTX fonts. Select the replacement only when its string table is mounted.
+		if (bRussianResources)
+			strcpy(szTronFont, "Interface\\Fonts\\TwenCen_20.BFF");
+#endif
 		size_t nLen = strlen(szTronFont);
 		if (nLen > 4 && stricmp(szTronFont + nLen - 4, ".ffb") == 0)
 		{
@@ -716,12 +732,13 @@ CUIFont* CInterfaceResMgr::CreateTronBitmapFont(char const* pszFontFile)
 		return LTNULL;
 
 	std::string sTexture(pszFontFile, strlen(pszFontFile) - 4);
-	sTexture += "_000.dtx";
+	const bool bXtdFont = stricmp(pszFontFile + strlen(pszFontFile) - 4, ".bff") == 0;
+	sTexture += bXtdFont ? "_000.xtd" : "_000.dtx";
 	HTEXTURE hTex = GetTexture(sTexture.c_str());
 	if (!hTex)
 	{
 		// Zog's Russian archive ships the replacement bitmap atlas as XTD, not DTX.
-		sTexture.replace(sTexture.size() - 4, 4, ".xtd");
+		sTexture.replace(sTexture.size() - 4, 4, bXtdFont ? ".dtx" : ".xtd");
 		hTex = GetTexture(sTexture.c_str());
 	}
 	if (!hTex)

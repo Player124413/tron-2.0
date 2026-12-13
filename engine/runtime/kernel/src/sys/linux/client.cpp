@@ -1,4 +1,7 @@
 #include "bdefs.h"
+#ifdef __ANDROID__
+#include <stdio.h>
+#endif
 
 #include "timemgr.h"
 #include "clientmgr.h"
@@ -109,6 +112,11 @@ static bool StartClient(ClientGlob *pGlob)
             resTree.push_back(command_line_args->Argv(++i));
         }
     }
+
+#ifdef __ANDROID__
+    for (const char* tree : resTree)
+        fprintf(stderr, "LTREZ: requested archive '%s'\n", tree);
+#endif
 
     if (command_line_args->FindArgDash("noinput"))
     {

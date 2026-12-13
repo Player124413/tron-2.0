@@ -2,6 +2,7 @@
 #include "RetailStrings.h"
 
 #include <cstring>
+#include <cstdio>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -305,19 +306,35 @@ namespace
 
 		ILTStream* pStream = LTNULL;
 		if (g_pLTClient->OpenFile("CRES.LLD", &pStream) != LT_OK || !pStream)
+		{
+#ifdef __ANDROID__
+			fprintf(stderr, "LTRUS: CRES.LLD is not visible in the mounted resource trees\n");
+#endif
 			return s_Table;
+		}
+#ifdef __ANDROID__
+		fprintf(stderr, "LTRUS: opened CRES.LLD (%u bytes)\n", (uint32)pStream->GetLen());
+#endif
 
 		std::vector<uint8> data(pStream->GetLen());
 		pStream->Read(data.data(), (uint32)data.size());
 		pStream->Release();
 		if (!ParseStringTable(data, s_Table, true))
 		{
+#ifdef __ANDROID__
+			fprintf(stderr, "LTRUS: failed to parse CRES.LLD as a PE string table\n");
+#else
 			g_pLTClient->CPrint("Cannot read the Russian string table of CRES.LLD.");
+#endif
 			s_Table.clear();
 		}
 		else
 		{
+#ifdef __ANDROID__
+			fprintf(stderr, "LTRUS: parsed %u Russian strings\n", (uint32)s_Table.size());
+#else
 			g_pLTClient->CPrint("Read %u Russian strings from CRES.LLD.", (uint32)s_Table.size());
+#endif
 		}
 		return s_Table;
 	}
