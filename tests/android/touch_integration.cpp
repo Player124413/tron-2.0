@@ -68,6 +68,11 @@ int main() {
     check(actions[COMMAND_ID_FORWARD] && actions[COMMAND_ID_FIRING],"21:9 stick and fire");
     finger(SDL_FINGERUP,6,.24f/aspect,.60f);
     finger(SDL_FINGERUP,7,(aspect-.18f)/aspect,.66f);
+    // Situational buttons such as reload stay hidden until the compact panel is opened.
+    finger(SDL_FINGERDOWN,80,(aspect-.18f)/aspect,.39f); finger(SDL_FINGERUP,80,(aspect-.18f)/aspect,.39f);
+    for(auto &v:actions) v=0;
+    lt_android_touch_actions(actions);
+    check(!actions[COMMAND_ID_RELOAD],"reload hidden with compact controls");
     // Extra actions must not fire while the compact panel is closed.
     finger(SDL_FINGERDOWN,8,.55f/aspect,.16f); finger(SDL_FINGERUP,8,.55f/aspect,.16f);
     for(auto &v:actions) v=0;

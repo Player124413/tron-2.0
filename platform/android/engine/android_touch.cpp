@@ -46,7 +46,10 @@ int width=0, height=0;
 unsigned held=0, latched=0;
 std::atomic<bool> show{false}, expanded{false};
 // Primary controls remain visible; secondary actions open only on demand.
-bool secondary(unsigned i) { return i==8 || (i>=11 && i<=20); }
+// Keep the on-screen controller deliberately small: move + fire, jump, use and pause.
+// Reload, defence, weapon switching, dialogue choices and other situational actions live
+// behind the single expandable button.
+bool secondary(unsigned i) { return i==4 || i==6 || i==7 || i==8 || i==10 || (i>=11 && i<=20); }
 std::atomic<int> stickX1000{0}, stickY1000{0};
 bool gameplay() { return g_CV_CursorCenter != 0; } // same signal as the web port
 
