@@ -1,5 +1,6 @@
 #include "Stdafx.h"
 #include "RetailStrings.h"
+#include "ClientResShared.h"
 
 #include <cstring>
 #include <cstdio>
@@ -366,11 +367,35 @@ namespace
 	}
 }
 
+namespace
+{
+	// The Zog CRES.LLD was built against a different TRON.exe resource-ID layout
+	// than this checkout. Translate the common main-menu IDs to their actual
+	// string-table IDs instead of displaying unrelated strings at the same IDs.
+	int RussianResourceId(int nGameId)
+	{
+		switch (nGameId)
+		{
+			case IDS_SINGLEPLAYER:   return 75;
+			case IDS_OPTIONS:        return 77;
+			case IDS_EXIT:           return 79;
+			case IDS_PROFILE:        return 110;
+			case IDS_CONTINUE_GAME:  return 124;
+			case IDS_HELP_SINGLEPLAYER: return 140;
+			case IDS_HELP_CONTINUE_GAME: return 124;
+			case IDS_HELP_OPTIONS:   return 142;
+			case IDS_HELP_EXIT:      return 143;
+			case IDS_HELP_PROFILE:   return 111;
+			default:                 return nGameId;
+		}
+	}
+}
+
 uint32 LoadRussianString(int nId, char* pBuf, uint32 nBufLen)
 {
 	if (!pBuf || !nBufLen) return 0;
 	const std::unordered_map<int, std::string>& table = GetRussianTable();
-	auto it = table.find(nId);
+	auto it = table.find(RussianResourceId(nId));
 	if (it == table.end()) return 0;
 	uint32 nLen = (uint32)it->second.size();
 	if (nLen >= nBufLen) nLen = nBufLen - 1;
