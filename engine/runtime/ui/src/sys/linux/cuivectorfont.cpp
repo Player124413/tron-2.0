@@ -22,6 +22,8 @@
 #include "interface_helpers.h"
 
 #include <string>
+#include <cstdio>
+#include <cstring>
 
 // get the ILTTexInterface from the interface database
 static ILTTexInterface *pTexInterface = NULL;
@@ -98,18 +100,48 @@ bool InstalledFontFace::Init(char const* pszFontFile, char const* pszFontFace, i
 	// If they specified a font file, install it.
 	if (pszFontFile && pszFontFile[0])
 	{
-		ilt_client->OpenFile(pszFontFile, &pStream);
-		if(!pStream)
+#ifdef __ANDROID__
+		// System fonts live outside LithTech's mounted data trees; read this
+		// engine-selected absolute fallback path directly from Android.
+		if (strncmp(pszFontFile, "/system/fonts/", 14) == 0)
 		{
-			return false;
+			FILE* pFile = fopen(pszFontFile, "rb");
+			if (!pFile)
+			{
+				fprintf(stderr, "LTFONT: cannot open system font %s\\n", pszFontFile);
+				return false;
+			}
+			fseek(pFile, 0, SEEK_END);
+			long nLength = ftell(pFile);
+			rewind(pFile);
+			if (nLength <= 0)
+			{
+				fclose(pFile);
+				return false;
+			}
+			file_len = (unsigned long)nLength;
+			m_ttf_buffer = new unsigned char[file_len];
+			if (fread(m_ttf_buffer, 1, file_len, pFile) != file_len)
+			{
+				delete[] m_ttf_buffer;
+				m_ttf_buffer = nullptr;
+				fclose(pFile);
+				return false;
+			}
+			fclose(pFile);
+			fprintf(stderr, "LTFONT: loaded system font %s (%lu bytes)\\n", pszFontFile, file_len);
 		}
-
-		file_len = pStream->GetLen();
-
-		m_ttf_buffer = new unsigned char[file_len];
-
-		pStream->Read(m_ttf_buffer, file_len);
-		pStream->Release();
+		else
+#endif
+		{
+			pStream = nullptr;
+			if (ilt_client->OpenFile(pszFontFile, &pStream) != LT_OK || !pStream)
+				return false;
+			file_len = pStream->GetLen();
+			m_ttf_buffer = new unsigned char[file_len];
+			pStream->Read(m_ttf_buffer, file_len);
+			pStream->Release();
+		}
 	}
 
 	m_sFontFace = pszFontFace;
