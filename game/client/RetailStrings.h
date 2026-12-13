@@ -8,6 +8,8 @@
 // Copies the string nId from the retail CRES.DLL string table into pBuf.
 // The retail dialogue text is only in that DLL (GameDLL.rez). Returns the length, or 0.
 uint32 LoadRetailString(int nId, char* pBuf, uint32 nBufLen);
+// Russian community archive CRES.LLD: localized UTF-16 resources encoded to Windows-1251 for the UI.
+uint32 LoadRussianString(int nId, char* pBuf, uint32 nBufLen);
 
 // Returns the TEXT resource sName of the retail CRES.DLL as a NUL-terminated
 // code page 1252 string, or NULL. The credits use it.

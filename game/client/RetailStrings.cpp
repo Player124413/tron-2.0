@@ -136,8 +136,32 @@ namespace
 		}
 	}
 
+	char ToCodePage1251(uint16 c)
+	{
+		if (c < 0x80) return (char)c;
+		if (c >= 0x0410 && c <= 0x042F) return (char)(0xC0 + c - 0x0410);
+		if (c >= 0x0430 && c <= 0x044F) return (char)(0xE0 + c - 0x0430);
+		if (c >= 0x0402 && c <= 0x040F) return (char)(0x80 + c - 0x0402);
+		if (c >= 0x0452 && c <= 0x045F) return (char)(0x90 + c - 0x0452);
+		switch (c)
+		{
+			case 0x0401: return (char)0xA8;
+			case 0x0451: return (char)0xB8;
+			case 0x2018: return (char)0x91;
+			case 0x2019: return (char)0x92;
+			case 0x201C: return (char)0x93;
+			case 0x201D: return (char)0x94;
+			case 0x2022: return (char)0x95;
+			case 0x2013: return (char)0x96;
+			case 0x2014: return (char)0x97;
+			case 0x2026: return (char)0x85;
+			case 0x20AC: return (char)0x88;
+			default: return '?';
+		}
+	}
+
 	void ReadStringBlock(const CPEImage& image, uint32 nBlockId, uint32 nDataEntry,
-		std::unordered_map<int, std::string>& table)
+		std::unordered_map<int, std::string>& table, bool bCyrillic = false)
 	{
 		uint32 nDataRVA, nDataSize, nDataOffset;
 		uint32 nEntry = image.ResourceOffset() + nDataEntry;
@@ -163,7 +187,7 @@ namespace
 				{
 					uint16 ch;
 					image.Read16(nPos + c * 2, ch);
-					s.push_back(ToCodePage1252(ch));
+					s.push_back(bCyrillic ? ToCodePage1251(ch) : ToCodePage1252(ch));
 				}
 				table.emplace((int)((nBlockId - 1) * 16 + i), std::move(s));
 			}
@@ -171,7 +195,7 @@ namespace
 		}
 	}
 
-	bool ParseStringTable(const std::vector<uint8>& data, std::unordered_map<int, std::string>& table)
+	bool ParseStringTable(const std::vector<uint8>& data, std::unordered_map<int, std::string>& table, bool bCyrillic = false)
 	{
 		CPEImage image(data);
 		if (!image.Init()) return false;
@@ -189,7 +213,7 @@ namespace
 				{
 					// The retail DLL has one language. Use the first one.
 					if (bDone || (nLangValue & kSubdirectoryFlag)) return;
-					ReadStringBlock(image, nBlockId, nLangValue, table);
+					ReadStringBlock(image, nBlockId, nLangValue, table, bCyrillic);
 					bDone = true;
 				});
 			});
@@ -272,6 +296,32 @@ namespace
 		return bFound;
 	}
 
+	const std::unordered_map<int, std::string>& GetRussianTable()
+	{
+		static std::unordered_map<int, std::string> s_Table;
+		static bool s_bLoaded = false;
+		if (s_bLoaded) return s_Table;
+		s_bLoaded = true;
+
+		ILTStream* pStream = LTNULL;
+		if (g_pLTClient->OpenFile("CRES.LLD", &pStream) != LT_OK || !pStream)
+			return s_Table;
+
+		std::vector<uint8> data(pStream->GetLen());
+		pStream->Read(data.data(), (uint32)data.size());
+		pStream->Release();
+		if (!ParseStringTable(data, s_Table, true))
+		{
+			g_pLTClient->CPrint("Cannot read the Russian string table of CRES.LLD.");
+			s_Table.clear();
+		}
+		else
+		{
+			g_pLTClient->CPrint("Read %u Russian strings from CRES.LLD.", (uint32)s_Table.size());
+		}
+		return s_Table;
+	}
+
 	const std::unordered_map<int, std::string>& GetRetailTable()
 	{
 		static std::unordered_map<int, std::string> s_Table;
@@ -299,9 +349,23 @@ namespace
 	}
 }
 
+uint32 LoadRussianString(int nId, char* pBuf, uint32 nBufLen)
+{
+	if (!pBuf || !nBufLen) return 0;
+	const std::unordered_map<int, std::string>& table = GetRussianTable();
+	auto it = table.find(nId);
+	if (it == table.end()) return 0;
+	uint32 nLen = (uint32)it->second.size();
+	if (nLen >= nBufLen) nLen = nBufLen - 1;
+	memcpy(pBuf, it->second.data(), nLen);
+	pBuf[nLen] = '\0';
+	return nLen;
+}
+
 uint32 LoadRetailString(int nId, char* pBuf, uint32 nBufLen)
 {
 	if (!pBuf || !nBufLen) return 0;
+	if (LoadRussianString(nId, pBuf, nBufLen)) return (uint32)strlen(pBuf);
 
 	const std::unordered_map<int, std::string>& table = GetRetailTable();
 	auto it = table.find(nId);

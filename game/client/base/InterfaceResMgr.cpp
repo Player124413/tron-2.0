@@ -719,6 +719,12 @@ CUIFont* CInterfaceResMgr::CreateTronBitmapFont(char const* pszFontFile)
 	sTexture += "_000.dtx";
 	HTEXTURE hTex = GetTexture(sTexture.c_str());
 	if (!hTex)
+	{
+		// Zog's Russian archive ships the replacement bitmap atlas as XTD, not DTX.
+		sTexture.replace(sTexture.size() - 4, 4, ".xtd");
+		hTex = GetTexture(sTexture.c_str());
+	}
+	if (!hTex)
 		return LTNULL;
 #ifdef __ANDROID__
     fprintf(stderr, "LTFONT: bitmap=%s atlas=%s dimensions=%ux%u charheight=%u glyphA=%u,%u,%u\n",

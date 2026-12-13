@@ -117,6 +117,19 @@ final class GameData {
 
         File marker = new File(dir, STAGE_MARKER);
         if (marker.exists() && isReady(dir)) {
+            // Keep existing saves and archives, but let an app update add the optional Russian patch
+            // to an already-imported retail folder without asking the player to copy several GB again.
+            File russian = new File(dir, "russian.rez");
+            if (!russian.isFile()) {
+                for (String name : top) {
+                    if ("russian.rez".equalsIgnoreCase(name)) {
+                        copyAsset(assets, name, dir);
+                        normalizeNames(dir);
+                        Log.i(TAG, "Added optional Russian archive from the updated package");
+                        break;
+                    }
+                }
+            }
             Log.i(TAG, "Game data already in " + dir);
             return;
         }

@@ -90,7 +90,11 @@ stage_assets() {
   # Optional community localization archive; TronActivity adds it to the engine's -rez list if present.
   local russian_rez
   russian_rez=$(find "$GAME_DIR" -maxdepth 1 -iname 'russian.rez' -print -quit)
-  [ -z "$russian_rez" ] || cp "$russian_rez" "$ASSETS/russian.rez"
+  if [ -n "$russian_rez" ]; then
+    cp "$russian_rez" "$ASSETS/russian.rez"
+  elif [ -f "$ROOT/tools/russian.rez" ]; then
+    cp "$ROOT/tools/russian.rez" "$ASSETS/russian.rez"
+  fi
   [ -d "$GAME_DIR/Movies" ] && cp -r "$GAME_DIR/Movies" "$ASSETS/Movies"
   [ -f "$GAME_DIR/autoexec.cfg" ] || { echo "Missing autoexec.cfg in $GAME_DIR" >&2; exit 1; }
   cp "$GAME_DIR/autoexec.cfg" "$ASSETS/autoexec.cfg"
