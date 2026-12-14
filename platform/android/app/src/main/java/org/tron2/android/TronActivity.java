@@ -61,6 +61,7 @@ public class TronActivity extends SDLActivity {
         File languageFile = new File(GameData.folder(this), "launcher-language.txt");
         try (FileOutputStream out = new FileOutputStream(languageFile, false)) {
             out.write((russian ? "ru\n" : "en\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            Log.i(TAG, "Game language selected: " + (russian ? "Russian" : "English") + " (" + language + ")");
         } catch (IOException e) {
             Log.w(TAG, "Cannot store the selected game language", e);
         }

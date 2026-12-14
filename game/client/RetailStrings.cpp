@@ -673,11 +673,17 @@ bool IsRussianLanguageEnabled()
 #ifdef __ANDROID__
 	static const bool s_bRussian = []() {
 		FILE* pFile = fopen("launcher-language.txt", "rb");
-		if (!pFile) return false;
+		if (!pFile)
+		{
+			fprintf(stderr, "LTRUS: launcher-language.txt missing; using English strings\n");
+			return false;
+		}
 		char language[8] = {};
 		fgets(language, sizeof(language), pFile);
 		fclose(pFile);
-		return language[0] == 'r' && language[1] == 'u';
+		const bool russian = language[0] == 'r' && language[1] == 'u';
+		fprintf(stderr, "LTRUS: launcher language override=%s\n", russian ? "Russian" : "English");
+		return russian;
 	}();
 	return s_bRussian;
 #else
