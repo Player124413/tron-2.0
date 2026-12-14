@@ -53,7 +53,7 @@ jobs:
           packages: ""
       - name: Install the platform, the build tools and the NDK
         # Gradle installs the CMake version that app/build.gradle asks for. The NDK 26.3 is r26d: it is
-        # the LTS of the line that supports API 21, which is the minSdk of the app.
+        # the LTS line used by the app; the minimum supported Android version is API 24.
         run: |
           sdkmanager="$(command -v sdkmanager || true)"
           if [ -z "$sdkmanager" ]; then

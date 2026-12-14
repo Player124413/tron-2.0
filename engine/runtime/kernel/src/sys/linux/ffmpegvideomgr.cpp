@@ -287,6 +287,13 @@ LTRESULT FFmpegVideoInst::Open(const std::string &path)
         if (!bVideo && !bAudio)
             continue;
         AVCodecContext *pContext = avcodec_alloc_context3(pCodec);
+        if (pContext && pStream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO)
+        {
+            // Decode independent Bink frames on codec worker threads rather than serially on
+            // the render thread. FFmpeg clamps this to the codec's supported threading modes.
+            pContext->thread_count = 0;
+            pContext->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
+        }
         if (!pContext || avcodec_parameters_to_context(pContext, pStream->codecpar) < 0 ||
             avcodec_open2(pContext, pCodec, nullptr) < 0)
         {

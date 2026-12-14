@@ -12,7 +12,7 @@
 #                                             Movies/, autoexec.cfg and Profiles/ go into the package.
 #   TRON_ANDROID_ABI                          comma-separated ABIs (default: arm64-v8a,armeabi-v7a)
 #   TRON_ANDROID_ASSETS, TRON_ANDROID_JNILIBS  where the staged data and modules go (gradle reads them)
-#   TRON_ANDROID_VERSION                      the version of the package (default: the commit)
+#   TRON_ANDROID_VERSION                      the version of the package (default: 0.1.0)
 #   TRON_NO_RETAIL=1                          make a package without retail data (the engine starts and
 #                                             stops without the resources: a test of the build only)
 #
@@ -38,7 +38,7 @@ JNILIBS="${TRON_ANDROID_JNILIBS:-$ANDROID/app/src/main/jniLibs}"
 # shared objects land in intermediates/cxx/<Config>/<hash>/obj/<abi>/, whose hash belongs to the plugin
 # and changes with its version: both roots are searched, and the ABI in the path is the only fixed part.
 NATIVE_ROOTS="$ANDROID/app/.cxx $ANDROID/app/build/intermediates/cxx"
-VERSION="${TRON_ANDROID_VERSION:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo 0)}"
+VERSION="${TRON_ANDROID_VERSION:-0.1.0}"
 
 usage() {
   sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'

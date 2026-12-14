@@ -12,8 +12,8 @@ See [Touch controls](#touch-controls).
 ## Requirements
 
 - Android SDK with the platform of API 34, and Android NDK `26.3.11579264` (r26d, the version in
-  `platform/android/app/build.gradle`; `ANDROID_NDK_VERSION` changes it). The app runs on Android 5.0
-  (API 21) and later: NDK r26 is the first LTS line without KitKat, and r26d is the current one.
+  `platform/android/app/build.gradle`; `ANDROID_NDK_VERSION` changes it). The app runs on Android 7.0
+  (API 24) and later. Its default package version is `0.1.0`; subsequent releases should increment the minor version (`0.2.0`, `0.3.0`, and so on).
 - JDK 17. Gradle 8.2.1 comes with the project: `platform/android/gradlew` is a shell script that
   downloads the distribution on the first run, so no wrapper jar is in the repository.
 - Node.js: the build generates the Direct3D 9 base classes of the subset (`platform/gles/gen-d3d9-unsupported.mjs`),
@@ -44,7 +44,7 @@ reads the retail data from `/game`; set `TRON_GAME_DIR` to the folder of your co
 |---|---|
 | `TRON_GAME_DIR` | The retail folder (default `/game`). Its `*.rez`, `Movies/`, `autoexec.cfg` and `Profiles/` go into the package. Optional: without the data the package starts into the launcher, which copies the folder that the player picks on the phone. |
 | `TRON_ANDROID_ABI` | The ABI (default `arm64-v8a`). A release can cut the list with `-PabiFilters`. |
-| `TRON_ANDROID_VERSION` | The version of the package (default: the short git commit). |
+| `TRON_ANDROID_VERSION` | The version of the package (default: `0.1.0`). |
 | `TRON_NO_RETAIL=1` | A package with the engine and the modules only, for a test of the build. It starts into the launcher, which then asks for the data on the phone. |
 | `ANDROID_DEPS_DIR` | Where the dependencies are built (default `platform/android/app/.deps`). |
 
@@ -286,7 +286,7 @@ Android will not update an existing installation signed by a different key. Prev
 
 ### Experimental 32-bit ARM build
 
-`TRON_ANDROID_ABI=armeabi-v7a TRON_NO_RETAIL=1 platform/android/build.sh` requests a separate ARMv7 APK. ARMv7 still needs OpenGL ES 3.0 and Android 5.0 or later. A successful compile is not proof that it runs correctly on every 32-bit device; test with actual hardware and game data before distributing it as supported.
+`TRON_ANDROID_ABI=armeabi-v7a TRON_NO_RETAIL=1 platform/android/build.sh` requests a separate ARMv7 APK. ARMv7 still needs OpenGL ES 3.0 and Android 7.0 or later. A successful compile is not proof that it runs correctly on every 32-bit device; test with actual hardware and game data before distributing it as supported.
 
 ### Compact controls and universal APK
 

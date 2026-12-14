@@ -201,7 +201,7 @@ public class TronActivity extends SDLActivity {
                 TouchConfig config=new TouchConfig(TronActivity.this);
                 for(int i=0;i<TouchConfig.LABEL.length;i++) {
                     if(!game || !config.visible(i) || (TouchConfig.secondary(i) && !nativeExpanded())) continue;
-                    float x=TouchConfig.center(config.x(i),w,h),y=config.y(i)*h,r=config.r(i)*h;
+                    float r=config.r(i)*h,x=TouchConfig.fitCenter(TouchConfig.center(config.x(i),w,h),r,w),y=TouchConfig.fitVertical(config.y(i)*h,r,h);
                     if(i==0) {
                         ring(canvas,x,y,r,70);
                         ring(canvas,x+nativeStickX()/1000f*r*.58f,y+nativeStickY()/1000f*r*.58f,r*.38f,155);

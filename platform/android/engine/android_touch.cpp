@@ -2,6 +2,7 @@
 // menu clicks use the same SDL mouse events and coordinates as the desktop.
 #include "touch_layout.h"
 #include <SDL.h>
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -14,9 +15,9 @@
 extern int32_t g_CV_CursorCenter;
 namespace {
 using namespace TouchLayout;
-enum Kind { Menu, Stick, Look, Button, Pause, Skip };
+enum Kind { Menu, Stick, Look, Button, Pause, Skip, F1 };
 struct Control { float x,y,r; bool enabled; }; // x<0 is an offset from the right edge
-constexpr unsigned count=22;
+constexpr unsigned count=23;
 Control controls[count] = {
  { .24f,.73f,.20f,true }, {-.18f,.66f,.125f,true}, {-.43f,.80f,.095f,true},
  {-.43f,.55f,.095f,true}, {-.18f,.39f,.085f,true}, {-.14f,.16f,.10f,true},
@@ -25,7 +26,7 @@ Control controls[count] = {
  { .55f,.16f,.055f,true}, { .69f,.16f,.055f,true}, { .83f,.16f,.055f,true},
  { .97f,.16f,.055f,true}, {1.11f,.16f,.055f,true}, {1.25f,.16f,.055f,true},
  {-.42f,.18f,.075f,true}, {-.85f,.48f,.07f,true}, {-.64f,.40f,.07f,true},
- { .45f,.32f,.065f,true}, { .27f,.16f,.065f,true}
+ { .45f,.32f,.065f,true}, { .27f,.16f,.065f,true}, { .40f,.16f,.055f,true}
 };
 std::mutex configMutex;
 Control requested[count];
@@ -36,7 +37,14 @@ bool applyConfig() {
     std::memcpy(controls,requested,sizeof(controls)); touchEnabled=requestedEnabled; configPending=false;
     return true;
 }
-float controlX(const Control &c, float aspect) { return c.x<0 ? aspect+c.x : c.x; }
+float controlX(const Control &c, float aspect) {
+    const float x = c.x < 0 ? aspect + c.x : c.x;
+    // Keep the complete hit target on screen, including user-edited layouts and narrow displays.
+    return aspect <= 2 * c.r ? aspect * .5f : std::clamp(x, c.r, aspect - c.r);
+}
+float controlY(const Control &c) {
+    return c.r >= .5f ? .5f : std::clamp(c.y, c.r, 1.0f - c.r);
+}
 unsigned controlBit(unsigned i) { return 1u << (i+3); }
 
 struct Finger { SDL_FingerID id; Kind kind; unsigned action; float x, y; };
@@ -49,7 +57,7 @@ std::atomic<bool> show{false}, expanded{false};
 // Keep the on-screen controller deliberately small: move + fire, jump, use and pause.
 // Reload, defence, weapon switching, dialogue choices and other situational actions live
 // behind the single expandable button.
-bool secondary(unsigned i) { return i==4 || i==6 || i==7 || i==8 || i==9 || i==10 || (i>=11 && i<=20); }
+bool secondary(unsigned i) { return i==4 || i==6 || i==7 || i==8 || i==9 || i==10 || (i>=11 && i<=20) || i==22; }
 std::atomic<int> stickX1000{0}, stickY1000{0};
 std::atomic<bool> zoomOn{false}, zoomPulse{false};
 constexpr unsigned ZoomBit = 1u << (18+3);
@@ -66,7 +74,7 @@ void setAction(unsigned bit, bool down) {
 }
 void updateStick(float x, float y) {
     float dx = (x * width / height - controlX(controls[0], float(width)/height)) / controls[0].r;
-    float dy = (y - controls[0].y) / controls[0].r;
+    float dy = (y - controlY(controls[0])) / controls[0].r;
     float len = std::sqrt(dx*dx+dy*dy);
     if (len > 1) { dx /= len; dy /= len; }
     const unsigned mask = stick(dx,dy);
@@ -97,6 +105,7 @@ void release(const Finger &f) {
         if (!other) setAction(f.action, false);
     } else if (f.kind == Pause) key(SDL_SCANCODE_ESCAPE,false);
     else if (f.kind == Skip) key(SDL_SCANCODE_SPACE,false);
+    else if (f.kind == F1) key(SDL_SCANCODE_F1,false);
 }
 void releaseAll() { for (const Finger &f : fingers) release(f); fingers.clear(); held=latched=0; zoomPulse.store(false); }
 void down(const SDL_TouchFingerEvent &e) {
@@ -107,7 +116,7 @@ void down(const SDL_TouchFingerEvent &e) {
         // A second menu finger must not release the first one's click.
         for (const Finger &existing : fingers) if (existing.kind == Menu) return;
         f.kind=Menu; mouse(e.x,e.y,SDL_MOUSEMOTION); mouse(e.x,e.y,SDL_MOUSEBUTTONDOWN);
-    } else if (controls[0].enabled && circle(x,y,controlX(controls[0],aspect),controls[0].y,controls[0].r*1.2f)) {
+    } else if (controls[0].enabled && circle(x,y,controlX(controls[0],aspect),controlY(controls[0]),controls[0].r*1.2f)) {
         for (const Finger &existing : fingers) if (existing.kind == Stick) return;
         f.kind=Stick; updateStick(e.x,e.y);
     } else {
@@ -119,10 +128,11 @@ void down(const SDL_TouchFingerEvent &e) {
             if ((pass==0 && i!=21) || (pass==1 && (i==21 || !extra)) ||
                 (pass==2 && (i==21 || extra))) continue;
             const Control &c=controls[i];
-            if (!c.enabled || (extra && !expanded.load()) || !circle(x,y,controlX(c,aspect),c.y,c.r)) continue;
+            if (!c.enabled || (extra && !expanded.load()) || !circle(x,y,controlX(c,aspect),controlY(c),c.r)) continue;
             if (i==21) { expanded.store(!expanded.load()); return; }
             if (i==5) { f.kind=Pause; key(SDL_SCANCODE_ESCAPE,true); }
             else if (i==20) { f.kind=Skip; key(SDL_SCANCODE_SPACE,true); }
+            else if (i==22) { f.kind=F1; key(SDL_SCANCODE_F1,true); }
             else { f.kind=Button; f.action=controlBit(i); setAction(f.action,true); }
             fingers.push_back(f); return;
           }
