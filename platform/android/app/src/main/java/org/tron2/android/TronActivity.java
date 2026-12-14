@@ -208,7 +208,7 @@ public class TronActivity extends SDLActivity {
                     } else if(i<=5) button(canvas,i-1,x,y,r);
                     else {
                         ring(canvas,x,y,r,i==18 && nativeZoomOn() ? 190 : 112);
-                        if(i>=11 && i<=16) {
+                        if((i>=11 && i<=16) || i==22) {
                             paint.setColor(Color.WHITE); paint.setTextAlign(Paint.Align.CENTER);
                             paint.setTextSize(Math.max(12,Math.min(r*.62f,32))); paint.setStyle(Paint.Style.FILL);
                             canvas.drawText(TouchConfig.LABEL[i],x,y-(paint.ascent()+paint.descent())/2,paint);

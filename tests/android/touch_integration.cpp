@@ -8,7 +8,12 @@
 static std::vector<SDL_Event> events;
 int32_t g_CV_CursorCenter=0;
 extern "C" int SDL_PushEvent(SDL_Event *e) { events.push_back(*e); return 1; }
-extern "C" SDL_Keycode SDL_GetKeyFromScancode(SDL_Scancode s) { return s == SDL_SCANCODE_ESCAPE ? SDLK_ESCAPE : SDLK_UNKNOWN; }
+extern "C" SDL_Keycode SDL_GetKeyFromScancode(SDL_Scancode s) {
+    if (s == SDL_SCANCODE_ESCAPE) return SDLK_ESCAPE;
+    if (s == SDL_SCANCODE_F1) return SDLK_F1;
+    if (s == SDL_SCANCODE_SPACE) return SDLK_SPACE;
+    return SDLK_UNKNOWN;
+}
 static int windowWidth=1800, windowHeight=1000;
 extern "C" void SDL_GetWindowSize(SDL_Window*, int *w, int *h) { *w=windowWidth; *h=windowHeight; }
 extern "C" SDL_bool SDL_SetHint(const char*, const char*) { return SDL_TRUE; }
@@ -85,6 +90,12 @@ int main() {
     lt_android_touch_actions(actions);
     check(!actions[COMMAND_ID_CHOOSE_1],"closed panel ignores choices");
     finger(SDL_FINGERDOWN,9,.27f/aspect,.16f); finger(SDL_FINGERUP,9,.27f/aspect,.16f);
+    // The extra F1 control must generate a complete keyboard tap for the subroutines screen.
+    events.clear();
+    finger(SDL_FINGERDOWN,90,.40f/aspect,.16f); finger(SDL_FINGERUP,90,.40f/aspect,.16f);
+    check(events.size()==2 && events[0].type==SDL_KEYDOWN && events[0].key.keysym.scancode==SDL_SCANCODE_F1 &&
+        events[0].key.keysym.sym==SDLK_F1 && events[1].type==SDL_KEYUP && events[1].key.keysym.scancode==SDL_SCANCODE_F1,
+        "F1 control sends a complete SDL F1 press");
     // The six decision buttons deliver distinct retail commands, including taps shorter than a frame.
     for(int i=0;i<6;i++) {
         float x=(.55f+i*.14f)/aspect;

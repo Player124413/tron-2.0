@@ -845,6 +845,8 @@ uint32 sdl2_keycode_to_vkey(SDL_Keycode key)
 		return VK_RETURN;
 	case SDLK_ESCAPE:
 		return VK_ESCAPE;
+	case SDLK_F1:
+		return VK_F1;
 	case SDLK_F6:
 		return VK_F6;
 	case SDLK_F9:
