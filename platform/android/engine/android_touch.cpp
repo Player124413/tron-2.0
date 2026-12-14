@@ -57,7 +57,7 @@ std::atomic<bool> show{false}, expanded{false};
 // Keep the on-screen controller deliberately small: move + fire, jump, use and pause.
 // Reload, defence, weapon switching, dialogue choices and other situational actions live
 // behind the single expandable button.
-bool secondary(unsigned i) { return i==4 || i==6 || i==7 || i==8 || i==9 || i==10 || (i>=11 && i<=20) || i==22; }
+bool secondary(unsigned i) { return i==4 || i==6 || i==7 || i==8 || i==9 || i==10 || (i>=11 && i<=20); }
 std::atomic<int> stickX1000{0}, stickY1000{0};
 std::atomic<bool> zoomOn{false}, zoomPulse{false};
 constexpr unsigned ZoomBit = 1u << (18+3);

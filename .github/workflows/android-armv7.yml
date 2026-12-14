@@ -32,7 +32,7 @@ jobs:
         env:
           TRON_ANDROID_ABI: armeabi-v7a
           TRON_NO_RETAIL: "1"
-          TRON_ANDROID_VERSION: ci-${{ github.sha }}
+          TRON_ANDROID_VERSION: 0.1.0
         run: platform/android/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

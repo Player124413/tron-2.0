@@ -89,13 +89,13 @@ int main() {
     for(auto &v:actions) v=0;
     lt_android_touch_actions(actions);
     check(!actions[COMMAND_ID_CHOOSE_1],"closed panel ignores choices");
-    finger(SDL_FINGERDOWN,9,.27f/aspect,.16f); finger(SDL_FINGERUP,9,.27f/aspect,.16f);
-    // The extra F1 control must generate a complete keyboard tap for the subroutines screen.
+    // F1 stays available with the compact panel closed and sends a complete keyboard tap.
     events.clear();
     finger(SDL_FINGERDOWN,90,.40f/aspect,.16f); finger(SDL_FINGERUP,90,.40f/aspect,.16f);
     check(events.size()==2 && events[0].type==SDL_KEYDOWN && events[0].key.keysym.scancode==SDL_SCANCODE_F1 &&
         events[0].key.keysym.sym==SDLK_F1 && events[1].type==SDL_KEYUP && events[1].key.keysym.scancode==SDL_SCANCODE_F1,
-        "F1 control sends a complete SDL F1 press");
+        "F1 stays visible and sends a complete SDL F1 press while the panel is closed");
+    finger(SDL_FINGERDOWN,9,.27f/aspect,.16f); finger(SDL_FINGERUP,9,.27f/aspect,.16f);
     // The six decision buttons deliver distinct retail commands, including taps shorter than a frame.
     for(int i=0;i<6;i++) {
         float x=(.55f+i*.14f)/aspect;
