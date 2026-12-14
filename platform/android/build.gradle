@@ -3,6 +3,9 @@
 buildscript {
     repositories {
         google()
+        // GitHub runners can be rate-limited by repo.maven.apache.org (HTTP 429).
+        // Use Google's read-only Maven Central mirror before the canonical fallback.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
         mavenCentral()
     }
     dependencies {
@@ -13,6 +16,7 @@ buildscript {
 allprojects {
     repositories {
         google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
         mavenCentral()
     }
 }
