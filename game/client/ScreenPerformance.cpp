@@ -92,7 +92,7 @@ LTBOOL CScreenPerformance::Build()
 #ifdef __ANDROID__
 	// Android's font metrics make the stock two-column gap too narrow for labels
 	// such as "Texture resolution"; keep the value column clear of the label.
-	kGap += 88;
+	kGap += 136;
 #endif
 	kWidth = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_PERFORMANCE,"SliderWidth");
 	uint8 nFontSize = g_pLayoutMgr->GetScreenFontSize((eScreenID)m_nScreenID);
@@ -178,7 +178,7 @@ LTBOOL CScreenPerformance::Build()
 
 	int listGap = g_pLayoutMgr->GetScreenCustomInt((eScreenID)m_nScreenID,"DisplayColumn");
 #ifdef __ANDROID__
-	listGap += 56;
+	listGap += 96;
 #endif
 	nWidth = (rect.right - rect.left) - 32;
 	m_pDisplay = AddList(LTIntPt(rect.left,rect.top),rect.bottom - rect.top, LTTRUE, nWidth);
@@ -280,7 +280,7 @@ LTBOOL CScreenPerformance::Build()
 	
 	listGap = g_pLayoutMgr->GetScreenCustomInt((eScreenID)m_nScreenID,"SFXColumn");
 #ifdef __ANDROID__
-	listGap += 56;
+	listGap += 96;
 #endif
 	nWidth = (rect.right - rect.left) - 32;
 	m_pSFX = AddList(LTIntPt(rect.left,rect.top),rect.bottom - rect.top, LTTRUE, nWidth);

@@ -758,22 +758,27 @@ namespace
 
 bool IsRussianLanguageEnabled()
 {
-	// The Russian patch archive supplies CRES.LLD. The mounted resource, not a
-	// launcher preference or stale setting file, is the sole switch for game text.
+	// On Android, only the actual russian.rez file enables game localization.
+	// A CRES.LLD found elsewhere in the retail resources must not switch languages.
 	static const bool s_bRussian = []() {
-		ILTStream* pStream = LTNULL;
-		if (g_pLTClient->OpenFile("CRES.LLD", &pStream) != LT_OK || !pStream)
-		{
 #ifdef __ANDROID__
-			fprintf(stderr, "LTRUS: CRES.LLD absent; using English game strings\n");
-#endif
+		FILE* pFile = fopen("russian.rez", "rb");
+		if (!pFile)
+		{
+			fprintf(stderr, "LTRUS: russian.rez absent; using English game strings\n");
 			return false;
 		}
-		pStream->Release();
-#ifdef __ANDROID__
-		fprintf(stderr, "LTRUS: CRES.LLD mounted; using Russian game strings\n");
-#endif
+		fclose(pFile);
+		fprintf(stderr, "LTRUS: russian.rez present; using Russian game strings\n");
 		return true;
+#else
+		// Desktop/browser builds also use the mounted Russian archive's resource marker.
+		ILTStream* pStream = LTNULL;
+		if (g_pLTClient->OpenFile("CRES.LLD", &pStream) != LT_OK || !pStream)
+			return false;
+		pStream->Release();
+		return true;
+#endif
 	}();
 	return s_bRussian;
 }

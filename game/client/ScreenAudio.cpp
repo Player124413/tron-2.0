@@ -107,7 +107,7 @@ LTBOOL CScreenAudio::Build()
 #ifdef __ANDROID__
 	// Android's retail UI font is wider than the desktop font. Keep long labels
 	// such as "Sound effects volume" clear of the slider/value column.
-	kGap += 56;
+	kGap += 88;
 #endif
 	kWidth = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_AUDIO,"SliderWidth");
 

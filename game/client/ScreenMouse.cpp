@@ -61,7 +61,7 @@ LTBOOL CScreenMouse::Build()
 	kGap = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_MOUSE,"ColumnWidth");
 #ifdef __ANDROID__
 	// Separate Android's larger text from the value/control column.
-	kGap += 56;
+	kGap += 88;
 #endif
 	kWidth = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_MOUSE,"SliderWidth");
 
