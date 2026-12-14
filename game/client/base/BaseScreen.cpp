@@ -2077,6 +2077,12 @@ void CBaseScreen::UpdateHelpText()
 				uint16 nWidth = (uint16)( (LTFLOAT)s_HelpWidth * g_pInterfaceResMgr->GetYRatio());
 				float helpX = (float)HelpRect().left * g_pInterfaceResMgr->GetXRatio();
 				float helpY = (float)HelpRect().top * g_pInterfaceResMgr->GetYRatio();
+#ifdef __ANDROID__
+				// The fixed Back button overlaps the stock help origin on phone layouts.
+				const float nHelpInset = 12.0f * g_pInterfaceResMgr->GetXRatio();
+				helpX += nHelpInset;
+				nWidth = nWidth > nHelpInset ? (uint16)(nWidth - nHelpInset) : 0;
+#endif
 				uint8 nSize = (uint8)((LTFLOAT)s_HelpSize * g_pInterfaceResMgr->GetYRatio());
 
 				s_pHelpStr->SetPosition(helpX,helpY);
@@ -2113,6 +2119,9 @@ void CBaseScreen::ScreenDimsChanged()
 		uint16 nWidth = (uint16)( (LTFLOAT)s_HelpWidth * g_pInterfaceResMgr->GetYRatio());
 		float helpX = (float)HelpRect().left * g_pInterfaceResMgr->GetXRatio();
 		float helpY = (float)HelpRect().top * g_pInterfaceResMgr->GetYRatio();
+#ifdef __ANDROID__
+		helpX += 12.0f * g_pInterfaceResMgr->GetXRatio();
+#endif
 		uint8 nSize = (uint8)((LTFLOAT)s_HelpSize * g_pInterfaceResMgr->GetYRatio());
 
 		s_pHelpStr->SetPosition(helpX,helpY);

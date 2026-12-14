@@ -372,12 +372,12 @@ namespace
 		{
 			case 2558: return "Включить EAX";
 			case 2559: return "Включает расширенные звуковые эффекты EAX.";
-			case 30113: return "Камера светового цикла от третьего лица";
-			case 30114: return "Включает вид камеры от третьего лица при управлении световым циклом.";
-			case 30115: return "Скорость камеры светового цикла";
-			case 30116: return "Настройка скорости камеры светового цикла.";
-			case 30117: return "Задержка камеры светового цикла";
-			case 30118: return "Настройка задержки камеры светового цикла.";
+			case 30113: return "Камера светоцикла: вид сзади";
+			case 30114: return "Включить вид сзади при езде на светоцикле.";
+			case 30115: return "Скорость камеры светоцикла";
+			case 30116: return "Скорость поворота камеры светоцикла.";
+			case 30117: return "Задержка камеры светоцикла";
+			case 30118: return "Задержка поворота камеры светоцикла.";
 			case 30119: return "Диалоги во время гонки";
 			case 30120: return "Включает диалоги во время гонки на световых циклах.";
 			case 1376: return "Покинуть игру";
@@ -710,7 +710,8 @@ uint32 LoadRussianString(int nId, char* pBuf, uint32 nBufLen)
 uint32 LoadRetailString(int nId, char* pBuf, uint32 nBufLen)
 {
 	if (!pBuf || !nBufLen) return 0;
-	if (LoadRussianString(nId, pBuf, nBufLen)) return (uint32)strlen(pBuf);
+	if (IsRussianLanguageEnabled() && LoadRussianString(nId, pBuf, nBufLen))
+		return (uint32)strlen(pBuf);
 
 	const std::unordered_map<int, std::string>& table = GetRetailTable();
 	auto it = table.find(nId);
