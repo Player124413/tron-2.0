@@ -95,7 +95,7 @@ CScreenAudio::~CScreenAudio()
 LTBOOL CScreenAudio::Build()
 {
 
-	CreateTitle(RetailString(IDS_TITLE_SOUND).c_str());
+	CreateTitle(LocalizedMenuString(IDS_TITLE_SOUND).c_str());
 	m_RetailHelp.Use(IDS_HELP_SOUNDVOL);
 	m_RetailHelp.Use(IDS_HELP_SOUNDQUAL);
 	m_RetailHelp.Use(IDS_HELP_MUSICVOL);
@@ -114,35 +114,35 @@ LTBOOL CScreenAudio::Build()
 	uint32 dwAdvancedOptions = g_pInterfaceMgr->GetAdvancedOptions();
 	m_bMusicEnabled = (dwAdvancedOptions & AO_MUSIC) != 0;
 
-	m_pSoundVolumeCtrl=AddSlider(RetailString(IDS_SOUND_FXVOL).c_str(), IDS_HELP_SOUNDVOL, kGap, kWidth, -1, &m_nSoundVolume);
+	m_pSoundVolumeCtrl=AddSlider(LocalizedMenuString(IDS_SOUND_FXVOL).c_str(), IDS_HELP_SOUNDVOL, kGap, kWidth, -1, &m_nSoundVolume);
 	m_pSoundVolumeCtrl->Enable( (dwAdvancedOptions & AO_SOUND) );
 	m_pSoundVolumeCtrl->SetSliderRange(SOUND_MIN_VOL, SOUND_MAX_VOL);
 	m_pSoundVolumeCtrl->SetSliderIncrement(SOUND_SLIDER_INC);
 
-	m_pSpeechVolumeCtrl=AddSlider(RetailString(IDS_SPEECH_FXVOL).c_str(), IDS_HELP_SPEECHVOL, kGap, kWidth, -1, &m_nSpeechVolume);
+	m_pSpeechVolumeCtrl=AddSlider(LocalizedMenuString(IDS_SPEECH_FXVOL).c_str(), IDS_HELP_SPEECHVOL, kGap, kWidth, -1, &m_nSpeechVolume);
 	m_pSpeechVolumeCtrl->Enable( (dwAdvancedOptions & AO_SOUND) );
 	m_pSpeechVolumeCtrl->SetSliderRange(SPEECH_MIN_VOL, SPEECH_MAX_VOL);
 	m_pSpeechVolumeCtrl->SetSliderIncrement(SPEECH_SLIDER_INC);
 
-	m_pSoundQualityCtrl=AddToggle(RetailString(IDS_SOUND_QUALITY).c_str(), IDS_HELP_SOUNDQUAL, kGap, &m_bSoundQuality);
-	m_pSoundQualityCtrl->SetOnString(RetailString(IDS_SOUND_HIGH).c_str());
-	m_pSoundQualityCtrl->SetOffString(RetailString(IDS_SOUND_LOW).c_str());
+	m_pSoundQualityCtrl=AddToggle(LocalizedMenuString(IDS_SOUND_QUALITY).c_str(), IDS_HELP_SOUNDQUAL, kGap, &m_bSoundQuality);
+	m_pSoundQualityCtrl->SetOnString(LocalizedMenuString(IDS_SOUND_HIGH).c_str());
+	m_pSoundQualityCtrl->SetOffString(LocalizedMenuString(IDS_SOUND_LOW).c_str());
 	m_pSoundQualityCtrl->Enable( (dwAdvancedOptions & AO_SOUND) );
 
-	m_pMusicVolumeCtrl = AddSlider(RetailString(IDS_SOUND_MUSICVOL).c_str(), IDS_HELP_MUSICVOL, kGap, kWidth, -1, &m_nMusicVolume);
+	m_pMusicVolumeCtrl = AddSlider(LocalizedMenuString(IDS_SOUND_MUSICVOL).c_str(), IDS_HELP_MUSICVOL, kGap, kWidth, -1, &m_nMusicVolume);
 	m_pMusicVolumeCtrl->Enable( (dwAdvancedOptions & AO_MUSIC) );
 	m_pMusicVolumeCtrl->SetSliderRange(MUSIC_MIN_VOL, MUSIC_MAX_VOL);
 	m_pMusicVolumeCtrl->SetSliderIncrement(MUSIC_SLIDER_INC);
 
-	m_pMusicQualityCtrl=AddToggle(RetailString(IDS_MUSIC_QUALITY).c_str(), kStrHelpMusicQuality, kGap, &m_bMusicQuality);
-	m_pMusicQualityCtrl->SetOnString(RetailString(IDS_HIGH).c_str());
-	m_pMusicQualityCtrl->SetOffString(RetailString(IDS_NORMAL).c_str());
+	m_pMusicQualityCtrl=AddToggle(LocalizedMenuString(IDS_MUSIC_QUALITY).c_str(), kStrHelpMusicQuality, kGap, &m_bMusicQuality);
+	m_pMusicQualityCtrl->SetOnString(LocalizedMenuString(IDS_HIGH).c_str());
+	m_pMusicQualityCtrl->SetOffString(LocalizedMenuString(IDS_NORMAL).c_str());
 	m_pMusicQualityCtrl->Enable( (dwAdvancedOptions & AO_MUSIC) );
 
 	// Retail reads EAXTogglePos and EAXToggleHeaderWidth, but it does not use them.
 	m_pEAXCtrl=AddToggle(kStrEAX, kStrHelpEAX, kGap, &m_bEAX);
-	m_pEAXCtrl->SetOnString(RetailString(IDS_YES).c_str());
-	m_pEAXCtrl->SetOffString(RetailString(IDS_NO).c_str());
+	m_pEAXCtrl->SetOnString(LocalizedMenuString(IDS_YES).c_str());
+	m_pEAXCtrl->SetOffString(LocalizedMenuString(IDS_NO).c_str());
 	m_pEAXCtrl->Enable( EAXAvailable() && (dwAdvancedOptions & AO_SOUND) );
 
 	m_EAXImagePos = g_pLayoutMgr->GetScreenCustomPoint(SCREEN_ID_AUDIO,"EAXImagePos");

@@ -27,6 +27,9 @@ uint32 FormatRetailText(int nId, char* pBuf, uint32 nBufLen, const char* pszArg1
 
 // Returns the retail string nId. If it is missing, logs it and returns an empty string.
 std::string RetailString(int nId);
+// Uses the active game resource language for normal IDs, with the Android Russian
+// fallback table when selected. Falls back to the retail table for retail-only IDs.
+std::string LocalizedMenuString(int nId);
 
 // The help IDs of a screen that are retail CRES strings. The other help IDs are port IDS_ strings.
 class CRetailHelp

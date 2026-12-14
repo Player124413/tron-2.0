@@ -56,7 +56,7 @@ CScreenMouse::~CScreenMouse()
 // Build the screen
 LTBOOL CScreenMouse::Build()
 {
-	CreateTitle(RetailString(IDS_TITLE_MOUSE).c_str());
+	CreateTitle(LocalizedMenuString(IDS_TITLE_MOUSE).c_str());
 	
 	kGap = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_MOUSE,"ColumnWidth");
 #ifdef __ANDROID__
@@ -68,35 +68,35 @@ LTBOOL CScreenMouse::Build()
 	//Always mouse look
 	char szYes[16];
 	char szNo[16];
-	strncpy(szYes, RetailString(IDS_YES).c_str(), sizeof(szYes) - 1);
+	strncpy(szYes, LocalizedMenuString(IDS_YES).c_str(), sizeof(szYes) - 1);
 	szYes[sizeof(szYes) - 1] = '\0';
-	strncpy(szNo, RetailString(IDS_NO).c_str(), sizeof(szNo) - 1);
+	strncpy(szNo, LocalizedMenuString(IDS_NO).c_str(), sizeof(szNo) - 1);
 	szNo[sizeof(szNo) - 1] = '\0';
 	m_RetailHelp.Use(IDS_HELP_MOUSELOOK);
 	m_RetailHelp.Use(IDS_HELP_MOUSE_SENSE);
 	m_RetailHelp.Use(kStrHelpSmoothing);
 	m_RetailHelp.Use(IDS_HELP_INVERTY);
 	m_RetailHelp.Use(IDS_HELP_LC_INVERT_MOUSE);
-	CLTGUIToggle* pToggle = AddToggle(RetailString(IDS_MOUSE_MOUSELOOK).c_str(), IDS_HELP_MOUSELOOK, kGap, &m_bMouseLook );
+	CLTGUIToggle* pToggle = AddToggle(LocalizedMenuString(IDS_MOUSE_MOUSELOOK).c_str(), IDS_HELP_MOUSELOOK, kGap, &m_bMouseLook );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
 	//mouse sensitivity
-	m_pSensitivityCtrl= AddSlider(RetailString(IDS_MOUSE_SENSITIVITY).c_str(), IDS_HELP_MOUSE_SENSE, kGap, kWidth, -1, &m_nSensitivity);
+	m_pSensitivityCtrl= AddSlider(LocalizedMenuString(IDS_MOUSE_SENSITIVITY).c_str(), IDS_HELP_MOUSE_SENSE, kGap, kWidth, -1, &m_nSensitivity);
 	m_pSensitivityCtrl->SetSliderRange(0, 10);
 	m_pSensitivityCtrl->SetSliderIncrement(1);
 
 	//mouse responsiveness
-	m_pInputCtrl=AddSlider(RetailString(IDS_MOUSE_INPUTRATE).c_str(), kStrHelpSmoothing, kGap, kWidth, -1,  &m_nInputRate);
+	m_pInputCtrl=AddSlider(LocalizedMenuString(IDS_MOUSE_INPUTRATE).c_str(), kStrHelpSmoothing, kGap, kWidth, -1,  &m_nInputRate);
 	m_pInputCtrl->SetSliderRange(0, 40);
 	m_pInputCtrl->SetSliderIncrement(2);
 
 	//invert mouse
-	pToggle = AddToggle(RetailString(IDS_MOUSE_INVERTYAXIS).c_str(), IDS_HELP_INVERTY, kGap, &m_bInvertY );
+	pToggle = AddToggle(LocalizedMenuString(IDS_MOUSE_INVERTYAXIS).c_str(), IDS_HELP_INVERTY, kGap, &m_bInvertY );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
-	pToggle = AddToggle(RetailString(IDS_LC_INVERT_MOUSE).c_str(), IDS_HELP_LC_INVERT_MOUSE, kGap, &m_bInvertLCMouse );
+	pToggle = AddToggle(LocalizedMenuString(IDS_LC_INVERT_MOUSE).c_str(), IDS_HELP_LC_INVERT_MOUSE, kGap, &m_bInvertLCMouse );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 

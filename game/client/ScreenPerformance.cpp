@@ -99,7 +99,7 @@ LTBOOL CScreenPerformance::Build()
 	uint8 nListFontSize = (uint8)g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_PERFORMANCE,"ListFontSize");
 	int nListSpacing = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_PERFORMANCE,"ListSpacing");
 
-	CreateTitle(RetailString(IDS_TITLE_PERFORMANCE).c_str());
+	CreateTitle(LocalizedMenuString(IDS_TITLE_PERFORMANCE).c_str());
 	m_RetailHelp.Use(kStrHelpTextureRes);
 	m_RetailHelp.Use(kStrHelpPolyGridBump);
 	m_RetailHelp.Use(kStrHelpPolyGridFresnel);
@@ -114,41 +114,41 @@ LTBOOL CScreenPerformance::Build()
 	m_RetailHelp.Use(IDS_HELP_TEXTURE_RES);
 	m_RetailHelp.Use(IDS_HELP_SFX);
 	m_RetailHelp.Use(IDS_HELP_ADVDISPLAY);
-	m_pPerformance = AddCycle(RetailString(IDS_PERFORMANCE).c_str(),IDS_HELP_PERFORMANCE,kGap,&m_nOverall);
+	m_pPerformance = AddCycle(LocalizedMenuString(IDS_PERFORMANCE).c_str(),IDS_HELP_PERFORMANCE,kGap,&m_nOverall);
 	kNumCfg = g_pPerformanceMgr->m_ConfigList.size();
 
 	for (int i = 0; i < kNumCfg; i++)
 	{
 		if (i == 0)
-			m_pPerformance->AddString(RetailString(IDS_PERFORM_HIGH).c_str());
+			m_pPerformance->AddString(LocalizedMenuString(IDS_PERFORM_HIGH).c_str());
 		else if (i == 1)
-			m_pPerformance->AddString(RetailString(IDS_PERFORM_MEDIUM).c_str());
+			m_pPerformance->AddString(LocalizedMenuString(IDS_PERFORM_MEDIUM).c_str());
 		else if (i == 2)
-			m_pPerformance->AddString(RetailString(IDS_PERFORM_LOW).c_str());
+			m_pPerformance->AddString(LocalizedMenuString(IDS_PERFORM_LOW).c_str());
 		else
 			m_pPerformance->AddString(g_pPerformanceMgr->m_ConfigList[i]->szNiceName);
 	}
 
-	m_pPerformance->AddString(RetailString(IDS_CUSTOM).c_str());
+	m_pPerformance->AddString(LocalizedMenuString(IDS_CUSTOM).c_str());
 
 
 	// Retail CScreenPerformance::Build (1006fbe0): the main rows are Performance, Texture resolution,
 	// Precache assets, Display and Special effects.
 	m_RetailHelp.Use(kStrHelpPrecache);
-	m_pTextureRes = AddCycle(RetailString(IDS_TEXTURE_RES).c_str(), kStrHelpTextureRes, kGap, &m_sCfg.nSettings[kPerform_DetailLevel]);
-	m_pTextureRes->AddString(RetailString(kStrDetailLow).c_str());
-	m_pTextureRes->AddString(RetailString(kStrDetailMedium).c_str());
-	m_pTextureRes->AddString(RetailString(kStrDetailHigh).c_str());
+	m_pTextureRes = AddCycle(LocalizedMenuString(IDS_TEXTURE_RES).c_str(), kStrHelpTextureRes, kGap, &m_sCfg.nSettings[kPerform_DetailLevel]);
+	m_pTextureRes->AddString(LocalizedMenuString(kStrDetailLow).c_str());
+	m_pTextureRes->AddString(LocalizedMenuString(kStrDetailMedium).c_str());
+	m_pTextureRes->AddString(LocalizedMenuString(kStrDetailHigh).c_str());
 
-	CLTGUICycleCtrl *pPrecache = AddCycle(RetailString(kStrPrecache).c_str(), kStrHelpPrecache, kGap, &m_sCfg.nSettings[kPerform_PreCacheAssets]);
-	pPrecache->AddString(RetailString(IDS_OFF).c_str());
-	pPrecache->AddString(RetailString(IDS_ON).c_str());
+	CLTGUICycleCtrl *pPrecache = AddCycle(LocalizedMenuString(kStrPrecache).c_str(), kStrHelpPrecache, kGap, &m_sCfg.nSettings[kPerform_PreCacheAssets]);
+	pPrecache->AddString(LocalizedMenuString(IDS_OFF).c_str());
+	pPrecache->AddString(LocalizedMenuString(IDS_ON).c_str());
 
-	m_pDisplayItem = AddTextItem(RetailString(IDS_DISPLAY).c_str(), CMD_DISPLAY, IDS_HELP_ADVDISPLAY);
-	m_pSFXItem = AddTextItem(RetailString(IDS_SFX).c_str(), CMD_SFX, IDS_HELP_SFX);
+	m_pDisplayItem = AddTextItem(LocalizedMenuString(IDS_DISPLAY).c_str(), CMD_DISPLAY, IDS_HELP_ADVDISPLAY);
+	m_pSFXItem = AddTextItem(LocalizedMenuString(IDS_SFX).c_str(), CMD_SFX, IDS_HELP_SFX);
 
-	std::string onText = RetailString(IDS_ON);
-	std::string offText = RetailString(IDS_OFF);
+	std::string onText = LocalizedMenuString(IDS_ON);
+	std::string offText = LocalizedMenuString(IDS_OFF);
 	char szOn[32] = "";
 	char szOff[32] = "";
 	strncpy(szOn, onText.c_str(), sizeof(szOn) - 1);
@@ -172,7 +172,7 @@ LTBOOL CScreenPerformance::Build()
 	pos.x += 8;
 	pos.y += 8;
 	
-	m_pDisplayLabel = AddTextItem(RetailString(IDS_DISPLAY).c_str(), LTNULL, LTNULL, pos, LTTRUE);
+	m_pDisplayLabel = AddTextItem(LocalizedMenuString(IDS_DISPLAY).c_str(), LTNULL, LTNULL, pos, LTTRUE);
 	m_pDisplayLabel->Show(LTFALSE);
 	rect.top += (nFontSize+8);	
 
@@ -191,7 +191,7 @@ LTBOOL CScreenPerformance::Build()
 
 		CLTGUICycleCtrl *pCtrl = NULL;
 
-		pCtrl = CreateCycle(RetailString(IDS_DYNAMICLIGHTS).c_str(), IDS_HELP_DYNAMICLIGHTS,listGap,&m_sCfg.nSettings[kPerform_DynamicLight]);
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_DYNAMICLIGHTS).c_str(), IDS_HELP_DYNAMICLIGHTS,listGap,&m_sCfg.nSettings[kPerform_DynamicLight]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
@@ -201,50 +201,50 @@ LTBOOL CScreenPerformance::Build()
 		// The retail CRES.DLL has the screen glow strings with these IDs.
 		const int kRetailScreenGlowString = 3265;
 		const int kRetailScreenGlowHelp = 3266;
-		pCtrl = CreateCycle(RetailString(kRetailScreenGlowString).c_str(), kRetailScreenGlowHelp, listGap, &m_sCfg.nSettings[kPerform_ScreenGlowEnable]);
+		pCtrl = CreateCycle(LocalizedMenuString(kRetailScreenGlowString).c_str(), kRetailScreenGlowHelp, listGap, &m_sCfg.nSettings[kPerform_ScreenGlowEnable]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);
 
-		pCtrl = CreateCycle(RetailString(IDS_POLYGRIDBUMP).c_str(), kStrHelpPolyGridBump,listGap,&m_sCfg.nSettings[kPerform_PolyGridBumpmap]);
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_POLYGRIDBUMP).c_str(), kStrHelpPolyGridBump,listGap,&m_sCfg.nSettings[kPerform_PolyGridBumpmap]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
-		pCtrl = CreateCycle(RetailString(IDS_POLYGRIDFRES).c_str(), kStrHelpPolyGridFresnel,listGap,&m_sCfg.nSettings[kPerform_PolyGridFresnel]);
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_POLYGRIDFRES).c_str(), kStrHelpPolyGridFresnel,listGap,&m_sCfg.nSettings[kPerform_PolyGridFresnel]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
 
-		pCtrl = CreateCycle(RetailString(IDS_ANISOTROPIC).c_str(), kStrHelpAnisotropic,listGap,&m_sCfg.nSettings[kPerform_AnisotropicFiltering]);
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_ANISOTROPIC).c_str(), kStrHelpAnisotropic,listGap,&m_sCfg.nSettings[kPerform_AnisotropicFiltering]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
-		pCtrl = CreateCycle(RetailString(IDS_TRILINEAR).c_str(), IDS_HELP_TRILINEAR ,listGap,&m_sCfg.nSettings[kPerform_TrilinearFiltering]);
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_TRILINEAR).c_str(), IDS_HELP_TRILINEAR ,listGap,&m_sCfg.nSettings[kPerform_TrilinearFiltering]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
-		pCtrl = CreateCycle(RetailString(IDS_ENVIRONMENT_MAP).c_str(), kStrHelpEnvironmentMap,listGap,&m_sCfg.nSettings[kPerform_EnvironmentMapping]);
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_ENVIRONMENT_MAP).c_str(), kStrHelpEnvironmentMap,listGap,&m_sCfg.nSettings[kPerform_EnvironmentMapping]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 
-		pCtrl = CreateCycle(RetailString(IDS_DETAILTEXTURES).c_str(), kStrHelpDetailTextures,listGap,&m_sCfg.nSettings[kPerform_DetailTextures]);
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_DETAILTEXTURES).c_str(), kStrHelpDetailTextures,listGap,&m_sCfg.nSettings[kPerform_DetailTextures]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 
-		pCtrl = CreateCycle(RetailString(IDS_TRIPLE_BUFF).c_str(), kStrHelpTripleBuffer,listGap, &m_sCfg.nSettings[kPerform_TripleBuffering]);
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_TRIPLE_BUFF).c_str(), kStrHelpTripleBuffer,listGap, &m_sCfg.nSettings[kPerform_TripleBuffering]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
@@ -274,7 +274,7 @@ LTBOOL CScreenPerformance::Build()
 	pos.x += 8;
 	pos.y += 8;
 
-	m_pSFXLabel = AddTextItem(RetailString(IDS_SFX).c_str(), LTNULL, LTNULL, LTIntPt(rect.left,rect.top), LTTRUE);
+	m_pSFXLabel = AddTextItem(LocalizedMenuString(IDS_SFX).c_str(), LTNULL, LTNULL, LTIntPt(rect.left,rect.top), LTTRUE);
 	m_pSFXLabel->Show(LTFALSE);
 	rect.top += (nFontSize+8);	
 	
@@ -291,24 +291,24 @@ LTBOOL CScreenPerformance::Build()
 		m_pSFX->Show(LTFALSE);
 		m_pSFX->SetItemSpacing(nListSpacing);
 
-		CLTGUICycleCtrl *pCtrl = CreateCycle(RetailString(IDS_TRACERS).c_str(), kStrHelpTracers, listGap, &m_sCfg.nSettings[kPerform_Tracers]);
+		CLTGUICycleCtrl *pCtrl = CreateCycle(LocalizedMenuString(IDS_TRACERS).c_str(), kStrHelpTracers, listGap, &m_sCfg.nSettings[kPerform_Tracers]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pSFX->AddControl(pCtrl);
 
-		pCtrl = CreateCycle(RetailString(IDS_ENV_DETAIL).c_str(), kStrHelpEnvDetail, listGap, &m_sCfg.nSettings[kPerform_EnvironmentalDetail]);
-		pCtrl->AddString(RetailString(IDS_OFF).c_str());
-		pCtrl->AddString(RetailString(IDS_LOW).c_str());
-		pCtrl->AddString(RetailString(IDS_MEDIUM).c_str());
-		pCtrl->AddString(RetailString(IDS_HIGH).c_str());
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_ENV_DETAIL).c_str(), kStrHelpEnvDetail, listGap, &m_sCfg.nSettings[kPerform_EnvironmentalDetail]);
+		pCtrl->AddString(LocalizedMenuString(IDS_OFF).c_str());
+		pCtrl->AddString(LocalizedMenuString(IDS_LOW).c_str());
+		pCtrl->AddString(LocalizedMenuString(IDS_MEDIUM).c_str());
+		pCtrl->AddString(LocalizedMenuString(IDS_HIGH).c_str());
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pSFX->AddControl(pCtrl);
 
-		pCtrl = CreateCycle(RetailString(IDS_FX_DETAIL).c_str(), IDS_HELP_FX_DETAIL, listGap, &m_sCfg.nSettings[kPerform_FXDetail]);
-		pCtrl->AddString(RetailString(IDS_LOW).c_str());
-		pCtrl->AddString(RetailString(IDS_MEDIUM).c_str());
-		pCtrl->AddString(RetailString(IDS_HIGH).c_str());
+		pCtrl = CreateCycle(LocalizedMenuString(IDS_FX_DETAIL).c_str(), IDS_HELP_FX_DETAIL, listGap, &m_sCfg.nSettings[kPerform_FXDetail]);
+		pCtrl->AddString(LocalizedMenuString(IDS_LOW).c_str());
+		pCtrl->AddString(LocalizedMenuString(IDS_MEDIUM).c_str());
+		pCtrl->AddString(LocalizedMenuString(IDS_HIGH).c_str());
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pSFX->AddControl(pCtrl);
 	}

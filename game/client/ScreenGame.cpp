@@ -69,51 +69,51 @@ CScreenGame::~CScreenGame()
 LTBOOL CScreenGame::Build()
 {
 
-	CreateTitle(RetailString(IDS_TITLE_GAME_OPTIONS).c_str());
+	CreateTitle(LocalizedMenuString(IDS_TITLE_GAME_OPTIONS).c_str());
 
 	kGap = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_GAME,"ColumnWidth");
 	kWidth = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_GAME,"SliderWidth");
 
 	// The rows of the retail screen (CSHELL 0x1005b3a7..0x1005b8e5). Retail has no crosshair,
 	// blood or objective message rows.
-	CLTGUICycleCtrl* pCycle = AddCycle(RetailString(IDS_DISPLAY_SUBTITLES).c_str(),IDS_HELP_SUBTITLES,kGap,&m_nSubtitles);
+	CLTGUICycleCtrl* pCycle = AddCycle(LocalizedMenuString(IDS_DISPLAY_SUBTITLES).c_str(),IDS_HELP_SUBTITLES,kGap,&m_nSubtitles);
 	m_RetailHelp.Use(IDS_HELP_SUBTITLES);
 	char szTmp[64];
-	strncpy(szTmp, RetailString(IDS_OFF).c_str(), sizeof(szTmp) - 1);
+	strncpy(szTmp, LocalizedMenuString(IDS_OFF).c_str(), sizeof(szTmp) - 1);
 	szTmp[sizeof(szTmp) - 1] = '\0';
 	pCycle->AddString(szTmp);
 
-	strncpy(szTmp, RetailString(IDS_ON).c_str(), sizeof(szTmp) - 1);
+	strncpy(szTmp, LocalizedMenuString(IDS_ON).c_str(), sizeof(szTmp) - 1);
 	szTmp[sizeof(szTmp) - 1] = '\0';
 	pCycle->AddString(szTmp);
 
 	char szYes[16];
 	char szNo[16];
-	strncpy(szYes, RetailString(IDS_YES).c_str(), sizeof(szYes) - 1);
+	strncpy(szYes, LocalizedMenuString(IDS_YES).c_str(), sizeof(szYes) - 1);
 	szYes[sizeof(szYes) - 1] = '\0';
-	strncpy(szNo, RetailString(IDS_NO).c_str(), sizeof(szNo) - 1);
+	strncpy(szNo, LocalizedMenuString(IDS_NO).c_str(), sizeof(szNo) - 1);
 	szNo[sizeof(szNo) - 1] = '\0';
 
 	//always run
-	CLTGUIToggle* pToggle = AddToggle(RetailString(IDS_ADVCONTROLS_RUNLOCK).c_str(), kStrHelpAlwaysRun, kGap, &m_bAlwaysRun );
+	CLTGUIToggle* pToggle = AddToggle(LocalizedMenuString(IDS_ADVCONTROLS_RUNLOCK).c_str(), kStrHelpAlwaysRun, kGap, &m_bAlwaysRun );
 	m_RetailHelp.Use(kStrHelpAlwaysRun);
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
 	// Add the Difficulty option
-	m_pDifficultyCtrl = AddCycle(RetailString(IDS_TRON_DIFFICULTY).c_str(),kStrHelpDifficulty,kGap,&m_nDifficulty);
+	m_pDifficultyCtrl = AddCycle(LocalizedMenuString(IDS_TRON_DIFFICULTY).c_str(),kStrHelpDifficulty,kGap,&m_nDifficulty);
 	m_RetailHelp.Use(kStrHelpDifficulty);
 
-    strncpy(szTmp, RetailString(IDS_NEW_EASY).c_str(), sizeof(szTmp) - 1); szTmp[sizeof(szTmp) - 1] = '\0';
+    strncpy(szTmp, LocalizedMenuString(IDS_NEW_EASY).c_str(), sizeof(szTmp) - 1); szTmp[sizeof(szTmp) - 1] = '\0';
 	m_pDifficultyCtrl->AddString(szTmp);
 	
-	strncpy(szTmp, RetailString(IDS_NEW_MEDIUM).c_str(), sizeof(szTmp) - 1); szTmp[sizeof(szTmp) - 1] = '\0';
+	strncpy(szTmp, LocalizedMenuString(IDS_NEW_MEDIUM).c_str(), sizeof(szTmp) - 1); szTmp[sizeof(szTmp) - 1] = '\0';
 	m_pDifficultyCtrl->AddString(szTmp);
 	
-	strncpy(szTmp, RetailString(IDS_NEW_HARD).c_str(), sizeof(szTmp) - 1); szTmp[sizeof(szTmp) - 1] = '\0';
+	strncpy(szTmp, LocalizedMenuString(IDS_NEW_HARD).c_str(), sizeof(szTmp) - 1); szTmp[sizeof(szTmp) - 1] = '\0';
 	m_pDifficultyCtrl->AddString(szTmp);
 
-	m_pDifficultyCtrl->AddString(RetailString(kStrInsane).c_str());
+	m_pDifficultyCtrl->AddString(LocalizedMenuString(kStrInsane).c_str());
 
 	// Retail Tron has one HUD layout, and its LayoutName (385) is the string "Server name".
 	// A cycle with one wrong choice tells the player nothing, so show the row only for more layouts.
@@ -136,19 +136,19 @@ LTBOOL CScreenGame::Build()
 	m_RetailHelp.Use(IDS_HELP_HEADBOB);
 	m_RetailHelp.Use(IDS_HELP_WEAPONSWAY);
 	m_RetailHelp.Use(IDS_HELP_PICKUP_MSG_DUR);
-	CLTGUISlider *pSlider=AddSlider(RetailString(IDS_HEADBOB).c_str(), IDS_HELP_HEADBOB, kGap, kWidth, -1, &m_nHeadBob);
+	CLTGUISlider *pSlider=AddSlider(LocalizedMenuString(IDS_HEADBOB).c_str(), IDS_HELP_HEADBOB, kGap, kWidth, -1, &m_nHeadBob);
 	pSlider->SetSliderRange(0, 10);
 	pSlider->SetSliderIncrement(1);
 
-	pSlider=AddSlider(RetailString(IDS_WEAPONSWAY).c_str(), IDS_HELP_WEAPONSWAY, kGap, kWidth, -1, &m_nWeaponSway);
+	pSlider=AddSlider(LocalizedMenuString(IDS_WEAPONSWAY).c_str(), IDS_HELP_WEAPONSWAY, kGap, kWidth, -1, &m_nWeaponSway);
 	pSlider->SetSliderRange(0, 10);
 	pSlider->SetSliderIncrement(1);
 
-	pSlider=AddSlider(RetailString(IDS_PICKUP_MSG_DUR).c_str(), IDS_HELP_PICKUP_MSG_DUR, kGap, kWidth, -1, &m_nPickupMsgDur);
+	pSlider=AddSlider(LocalizedMenuString(IDS_PICKUP_MSG_DUR).c_str(), IDS_HELP_PICKUP_MSG_DUR, kGap, kWidth, -1, &m_nPickupMsgDur);
 	pSlider->SetSliderRange(0, 10);
 	pSlider->SetSliderIncrement(1);
 
-	pToggle = AddToggle(RetailString(kStrDiscAutoAim).c_str(), kStrHelpDiscAutoAim, kGap, &m_bDiscAutoAim);
+	pToggle = AddToggle(LocalizedMenuString(kStrDiscAutoAim).c_str(), kStrHelpDiscAutoAim, kGap, &m_bDiscAutoAim);
 	m_RetailHelp.Use(kStrHelpDiscAutoAim);
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
@@ -157,19 +157,19 @@ LTBOOL CScreenGame::Build()
 	m_RetailHelp.Use(IDS_HELP_LC_CAM_SPEED);
 	m_RetailHelp.Use(IDS_HELP_LC_CAM_DELAY);
 	m_RetailHelp.Use(IDS_HELP_LC_DIALOG);
-	pToggle = AddToggle(RetailString(IDS_LC_THIRDPERSON_CAM).c_str(), IDS_HELP_LC_THIRDPERSON_CAM, kGap, &m_bLCThirdPersonCam );
+	pToggle = AddToggle(LocalizedMenuString(IDS_LC_THIRDPERSON_CAM).c_str(), IDS_HELP_LC_THIRDPERSON_CAM, kGap, &m_bLCThirdPersonCam );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
-	pSlider=AddSlider(RetailString(IDS_LC_CAM_SPEED).c_str(), IDS_HELP_LC_CAM_SPEED, kGap, kWidth, -1, &m_nLCCamSpeed);
+	pSlider=AddSlider(LocalizedMenuString(IDS_LC_CAM_SPEED).c_str(), IDS_HELP_LC_CAM_SPEED, kGap, kWidth, -1, &m_nLCCamSpeed);
 	pSlider->SetSliderRange(0, 40);
 	pSlider->SetSliderIncrement(1);
 
-	pSlider=AddSlider(RetailString(IDS_LC_CAM_DELAY).c_str(), IDS_HELP_LC_CAM_DELAY, kGap, kWidth, -1, &m_nLCCamLag);
+	pSlider=AddSlider(LocalizedMenuString(IDS_LC_CAM_DELAY).c_str(), IDS_HELP_LC_CAM_DELAY, kGap, kWidth, -1, &m_nLCCamLag);
 	pSlider->SetSliderRange(0, 11);
 	pSlider->SetSliderIncrement(1);
 
-	pToggle = AddToggle(RetailString(IDS_LC_DIALOG).c_str(), IDS_HELP_LC_DIALOG, kGap, &m_bLCDialog );
+	pToggle = AddToggle(LocalizedMenuString(IDS_LC_DIALOG).c_str(), IDS_HELP_LC_DIALOG, kGap, &m_bLCDialog );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 

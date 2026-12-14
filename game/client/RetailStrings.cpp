@@ -1,6 +1,7 @@
 #include "Stdafx.h"
 #include "RetailStrings.h"
 #include "ClientResShared.h"
+#include "base/ClientUtilities.h"
 
 #include <cstring>
 #include <cstdio>
@@ -422,6 +423,9 @@ namespace
 			case 835: return "Звуковые эффекты";
 			case 836: return "Громкость эффектов";
 			case 837: return "Качество эффектов";
+			case 346: return "Низкое";
+			case 347: return "Среднее";
+			case 348: return "Высокое";
 			case 840: return "Низкое";
 			case 842: return "Высокое";
 			case 794: return "Высокое";
@@ -915,6 +919,19 @@ std::string RetailString(int nId)
 		return std::string();
 	}
 	return szText;
+}
+
+std::string LocalizedMenuString(int nId)
+{
+	if (IsRussianLanguageEnabled())
+		return RetailString(nId);
+
+	// For an English launch, use the same language resource path as the rest of
+	// the game's UI. The retail table is only a fallback for IDs absent there.
+	const char* pGameText = LoadTempString(nId);
+	if (pGameText && pGameText[0])
+		return pGameText;
+	return RetailString(nId);
 }
 
 void CRetailHelp::Use(uint32 nId)
