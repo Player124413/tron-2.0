@@ -31,10 +31,12 @@ Control controls[count] = {
 std::mutex configMutex;
 Control requested[count];
 bool configPending=false, touchEnabled=true, requestedEnabled=true;
+std::atomic<bool> show{false}, expanded{false}, showF1InInterface{false};
 bool applyConfig() {
     std::lock_guard<std::mutex> lock(configMutex);
     if (!configPending) return false;
     std::memcpy(controls,requested,sizeof(controls)); touchEnabled=requestedEnabled; configPending=false;
+    if (!touchEnabled) showF1InInterface.store(false);
     return true;
 }
 float controlX(const Control &c, float aspect) {
@@ -52,7 +54,6 @@ std::vector<Finger> fingers;
 std::vector<SDL_Event> pending;
 int width=0, height=0;
 unsigned held=0, latched=0;
-std::atomic<bool> show{false}, expanded{false};
 // Primary controls remain visible; secondary actions open only on demand.
 // Keep the on-screen controller deliberately small: move + fire, jump, use and pause.
 // Reload, defence, weapon switching, dialogue choices and other situational actions live
@@ -113,6 +114,12 @@ void down(const SDL_TouchFingerEvent &e) {
     float x=e.x*width/height, y=e.y, aspect=float(width)/height;
     Finger f{e.fingerId, Look, 0, e.x, e.y};
     if (!gameplay()) {
+        // Keep the F1 shortcut available on the subroutine screen after gameplay hides
+        // the rest of the touch overlay. Other interface screens retain normal mouse input.
+        if (touchEnabled && showF1InInterface.load() && controls[22].enabled &&
+            circle(x,y,controlX(controls[22],aspect),controlY(controls[22]),controls[22].r)) {
+            f.kind=F1; key(SDL_SCANCODE_F1,true); fingers.push_back(f); return;
+        }
         // A second menu finger must not release the first one's click.
         for (const Finger &existing : fingers) if (existing.kind == Menu) return;
         f.kind=Menu; mouse(e.x,e.y,SDL_MOUSEMOTION); mouse(e.x,e.y,SDL_MOUSEBUTTONDOWN);
@@ -167,7 +174,12 @@ extern "C" void lt_android_touch_update(SDL_Window *window) {
     if (applyConfig()) releaseAll();
     bool active=gameplay();
     static bool last=false;
-    if (active!=last) { releaseAll(); expanded.store(false); last=active; fprintf(stderr,"LTTOUCH: mode=%s %dx%d\n",active?"game":"menu",width,height); }
+    if (active!=last) {
+        if (active) showF1InInterface.store(false);
+        else if (last) showF1InInterface.store(touchEnabled);
+        releaseAll(); expanded.store(false); last=active;
+        fprintf(stderr,"LTTOUCH: mode=%s %dx%d\n",active?"game":"menu",width,height);
+    }
     show.store(active && touchEnabled,std::memory_order_relaxed);
 }
 extern "C" void lt_android_touch_pump() {
@@ -192,6 +204,9 @@ extern "C" void lt_android_touch_actions(uint8_t *actions) {
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_nativeShowControls(JNIEnv *,jclass) {
     return show.load(std::memory_order_relaxed) ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_nativeShowF1(JNIEnv *,jclass) {
+    return (show.load(std::memory_order_relaxed) || showF1InInterface.load()) ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_org_tron2_android_TronActivity_nativeExpanded(JNIEnv *,jclass) { return expanded.load() ? JNI_TRUE : JNI_FALSE; }
 extern "C" JNIEXPORT jint JNICALL Java_org_tron2_android_TronActivity_nativeStickX(JNIEnv *,jclass) { return stickX1000.load(); }

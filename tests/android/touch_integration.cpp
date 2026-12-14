@@ -24,6 +24,7 @@ extern "C" void lt_android_touch_actions(uint8_t*);
 extern "C" void Java_org_tron2_android_TronActivity_nativeSetControl(JNIEnv*,jclass,jint,jfloat,jfloat,jfloat,jboolean);
 extern "C" void Java_org_tron2_android_TronActivity_nativeApplyControls(JNIEnv*,jclass,jboolean);
 extern "C" jboolean Java_org_tron2_android_TronActivity_nativeZoomOn(JNIEnv*,jclass);
+extern "C" jboolean Java_org_tron2_android_TronActivity_nativeShowF1(JNIEnv*,jclass);
 void check(bool ok, const char *msg) { if (!ok) { fprintf(stderr,"FAIL: %s\n",msg); std::abort(); } }
 void finger(Uint32 type, int id, float x, float y) { SDL_Event e{}; e.type=type; e.tfinger.fingerId=id; e.tfinger.x=x; e.tfinger.y=y; lt_android_touch_event(&e); lt_android_touch_pump(); }
 int main() {
@@ -127,6 +128,13 @@ int main() {
     events.clear();
     finger(SDL_FINGERDOWN,30,.45f/aspect,.32f); finger(SDL_FINGERUP,30,.45f/aspect,.32f);
     check(events.size()==2 && events[0].type==SDL_KEYDOWN && events[0].key.keysym.scancode==SDL_SCANCODE_SPACE && events[1].type==SDL_KEYUP,"skip sends Space");
+    // F1 remains visible and tappable on the in-game subroutine interface, where other controls hide.
+    events.clear(); g_CV_CursorCenter=0; lt_android_touch_update(reinterpret_cast<SDL_Window*>(1));
+    check(Java_org_tron2_android_TronActivity_nativeShowF1(nullptr,nullptr)==JNI_TRUE,"F1 remains visible on game interface screens");
+    finger(SDL_FINGERDOWN,91,.40f/aspect,.16f); finger(SDL_FINGERUP,91,.40f/aspect,.16f);
+    check(events.size()==2 && events[0].type==SDL_KEYDOWN && events[0].key.keysym.scancode==SDL_SCANCODE_F1 &&
+        events[1].type==SDL_KEYUP && events[1].key.keysym.scancode==SDL_SCANCODE_F1,"F1 tap works on the in-game interface");
+    g_CV_CursorCenter=1; lt_android_touch_update(reinterpret_cast<SDL_Window*>(1));
     // Changed layout is applied atomically on the engine thread and stops a held action.
     finger(SDL_FINGERDOWN,31,(aspect-.18f)/aspect,.66f);
     Java_org_tron2_android_TronActivity_nativeSetControl(nullptr,nullptr,1,.7f,.6f,.08f,JNI_TRUE);

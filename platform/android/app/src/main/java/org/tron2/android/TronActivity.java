@@ -105,6 +105,7 @@ public class TronActivity extends SDLActivity {
     }
 
     private static native boolean nativeShowControls();
+    private static native boolean nativeShowF1();
     private static native boolean nativeExpanded();
     private static native int nativeStickX();
     private static native int nativeStickY();
@@ -196,11 +197,11 @@ public class TronActivity extends SDLActivity {
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             {
-                boolean game=nativeShowControls();
+                boolean game=nativeShowControls(), showF1=nativeShowF1();
                 float h = getHeight(), w = getWidth();
                 TouchConfig config=new TouchConfig(TronActivity.this);
                 for(int i=0;i<TouchConfig.LABEL.length;i++) {
-                    if(!game || !config.visible(i) || (TouchConfig.secondary(i) && !nativeExpanded())) continue;
+                    if((i==22 ? !showF1 : !game) || !config.visible(i) || (i!=22 && TouchConfig.secondary(i) && !nativeExpanded())) continue;
                     float r=config.r(i)*h,x=TouchConfig.fitCenter(TouchConfig.center(config.x(i),w,h),r,w),y=TouchConfig.fitVertical(config.y(i)*h,r,h);
                     if(i==0) {
                         ring(canvas,x,y,r,70);
