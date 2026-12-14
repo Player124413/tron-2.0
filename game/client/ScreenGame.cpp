@@ -69,43 +69,48 @@ CScreenGame::~CScreenGame()
 LTBOOL CScreenGame::Build()
 {
 
-	CreateTitle(IDS_TITLE_GAME_OPTIONS);
+	CreateTitle(RetailString(IDS_TITLE_GAME_OPTIONS).c_str());
 
 	kGap = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_GAME,"ColumnWidth");
 	kWidth = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_GAME,"SliderWidth");
 
 	// The rows of the retail screen (CSHELL 0x1005b3a7..0x1005b8e5). Retail has no crosshair,
 	// blood or objective message rows.
-	CLTGUICycleCtrl* pCycle = AddCycle(IDS_DISPLAY_SUBTITLES,IDS_HELP_SUBTITLES,kGap,&m_nSubtitles);
+	CLTGUICycleCtrl* pCycle = AddCycle(RetailString(IDS_DISPLAY_SUBTITLES).c_str(),IDS_HELP_SUBTITLES,kGap,&m_nSubtitles);
+	m_RetailHelp.Use(IDS_HELP_SUBTITLES);
 	char szTmp[64];
-    FormatString(IDS_OFF,szTmp,sizeof(szTmp));
+	strncpy(szTmp, RetailString(IDS_OFF).c_str(), sizeof(szTmp) - 1);
+	szTmp[sizeof(szTmp) - 1] = '\0';
 	pCycle->AddString(szTmp);
 
-    FormatString(IDS_ON,szTmp,sizeof(szTmp));
+	strncpy(szTmp, RetailString(IDS_ON).c_str(), sizeof(szTmp) - 1);
+	szTmp[sizeof(szTmp) - 1] = '\0';
 	pCycle->AddString(szTmp);
 
 	char szYes[16];
 	char szNo[16];
-	FormatString(IDS_YES,szYes,sizeof(szYes));
-	FormatString(IDS_NO,szNo,sizeof(szNo));
+	strncpy(szYes, RetailString(IDS_YES).c_str(), sizeof(szYes) - 1);
+	szYes[sizeof(szYes) - 1] = '\0';
+	strncpy(szNo, RetailString(IDS_NO).c_str(), sizeof(szNo) - 1);
+	szNo[sizeof(szNo) - 1] = '\0';
 
 	//always run
-	CLTGUIToggle* pToggle = AddToggle(IDS_ADVCONTROLS_RUNLOCK, kStrHelpAlwaysRun, kGap, &m_bAlwaysRun );
+	CLTGUIToggle* pToggle = AddToggle(RetailString(IDS_ADVCONTROLS_RUNLOCK).c_str(), kStrHelpAlwaysRun, kGap, &m_bAlwaysRun );
 	m_RetailHelp.Use(kStrHelpAlwaysRun);
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
 	// Add the Difficulty option
-	m_pDifficultyCtrl = AddCycle(IDS_TRON_DIFFICULTY,kStrHelpDifficulty,kGap,&m_nDifficulty);
+	m_pDifficultyCtrl = AddCycle(RetailString(IDS_TRON_DIFFICULTY).c_str(),kStrHelpDifficulty,kGap,&m_nDifficulty);
 	m_RetailHelp.Use(kStrHelpDifficulty);
 
-    FormatString(IDS_NEW_EASY,szTmp,sizeof(szTmp));
+    strncpy(szTmp, RetailString(IDS_NEW_EASY).c_str(), sizeof(szTmp) - 1); szTmp[sizeof(szTmp) - 1] = '\0';
 	m_pDifficultyCtrl->AddString(szTmp);
 	
-	FormatString(IDS_NEW_MEDIUM,szTmp,sizeof(szTmp));
+	strncpy(szTmp, RetailString(IDS_NEW_MEDIUM).c_str(), sizeof(szTmp) - 1); szTmp[sizeof(szTmp) - 1] = '\0';
 	m_pDifficultyCtrl->AddString(szTmp);
 	
-	FormatString(IDS_NEW_HARD,szTmp,sizeof(szTmp));
+	strncpy(szTmp, RetailString(IDS_NEW_HARD).c_str(), sizeof(szTmp) - 1); szTmp[sizeof(szTmp) - 1] = '\0';
 	m_pDifficultyCtrl->AddString(szTmp);
 
 	m_pDifficultyCtrl->AddString(RetailString(kStrInsane).c_str());
@@ -128,15 +133,18 @@ LTBOOL CScreenGame::Build()
 	}
 
 
-	CLTGUISlider *pSlider=AddSlider(IDS_HEADBOB, IDS_HELP_HEADBOB, kGap, kWidth, -1, &m_nHeadBob);
+	m_RetailHelp.Use(IDS_HELP_HEADBOB);
+	m_RetailHelp.Use(IDS_HELP_WEAPONSWAY);
+	m_RetailHelp.Use(IDS_HELP_PICKUP_MSG_DUR);
+	CLTGUISlider *pSlider=AddSlider(RetailString(IDS_HEADBOB).c_str(), IDS_HELP_HEADBOB, kGap, kWidth, -1, &m_nHeadBob);
 	pSlider->SetSliderRange(0, 10);
 	pSlider->SetSliderIncrement(1);
 
-	pSlider=AddSlider(IDS_WEAPONSWAY, IDS_HELP_WEAPONSWAY, kGap, kWidth, -1, &m_nWeaponSway);
+	pSlider=AddSlider(RetailString(IDS_WEAPONSWAY).c_str(), IDS_HELP_WEAPONSWAY, kGap, kWidth, -1, &m_nWeaponSway);
 	pSlider->SetSliderRange(0, 10);
 	pSlider->SetSliderIncrement(1);
 
-	pSlider=AddSlider(IDS_PICKUP_MSG_DUR, IDS_HELP_PICKUP_MSG_DUR, kGap, kWidth, -1, &m_nPickupMsgDur);
+	pSlider=AddSlider(RetailString(IDS_PICKUP_MSG_DUR).c_str(), IDS_HELP_PICKUP_MSG_DUR, kGap, kWidth, -1, &m_nPickupMsgDur);
 	pSlider->SetSliderRange(0, 10);
 	pSlider->SetSliderIncrement(1);
 
@@ -145,19 +153,23 @@ LTBOOL CScreenGame::Build()
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
-	pToggle = AddToggle(IDS_LC_THIRDPERSON_CAM, IDS_HELP_LC_THIRDPERSON_CAM, kGap, &m_bLCThirdPersonCam );
+	m_RetailHelp.Use(IDS_HELP_LC_THIRDPERSON_CAM);
+	m_RetailHelp.Use(IDS_HELP_LC_CAM_SPEED);
+	m_RetailHelp.Use(IDS_HELP_LC_CAM_DELAY);
+	m_RetailHelp.Use(IDS_HELP_LC_DIALOG);
+	pToggle = AddToggle(RetailString(IDS_LC_THIRDPERSON_CAM).c_str(), IDS_HELP_LC_THIRDPERSON_CAM, kGap, &m_bLCThirdPersonCam );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
-	pSlider=AddSlider(IDS_LC_CAM_SPEED, IDS_HELP_LC_CAM_SPEED, kGap, kWidth, -1, &m_nLCCamSpeed);
+	pSlider=AddSlider(RetailString(IDS_LC_CAM_SPEED).c_str(), IDS_HELP_LC_CAM_SPEED, kGap, kWidth, -1, &m_nLCCamSpeed);
 	pSlider->SetSliderRange(0, 40);
 	pSlider->SetSliderIncrement(1);
 
-	pSlider=AddSlider(IDS_LC_CAM_DELAY, IDS_HELP_LC_CAM_DELAY, kGap, kWidth, -1, &m_nLCCamLag);
+	pSlider=AddSlider(RetailString(IDS_LC_CAM_DELAY).c_str(), IDS_HELP_LC_CAM_DELAY, kGap, kWidth, -1, &m_nLCCamLag);
 	pSlider->SetSliderRange(0, 11);
 	pSlider->SetSliderIncrement(1);
 
-	pToggle = AddToggle(IDS_LC_DIALOG, IDS_HELP_LC_DIALOG, kGap, &m_bLCDialog );
+	pToggle = AddToggle(RetailString(IDS_LC_DIALOG).c_str(), IDS_HELP_LC_DIALOG, kGap, &m_bLCDialog );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 

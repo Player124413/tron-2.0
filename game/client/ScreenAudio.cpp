@@ -95,45 +95,54 @@ CScreenAudio::~CScreenAudio()
 LTBOOL CScreenAudio::Build()
 {
 
-	CreateTitle(IDS_TITLE_SOUND);
+	CreateTitle(RetailString(IDS_TITLE_SOUND).c_str());
+	m_RetailHelp.Use(IDS_HELP_SOUNDVOL);
+	m_RetailHelp.Use(IDS_HELP_SOUNDQUAL);
+	m_RetailHelp.Use(IDS_HELP_MUSICVOL);
+	m_RetailHelp.Use(IDS_HELP_SPEECHVOL);
 	m_RetailHelp.Use(kStrHelpMusicQuality);
 	m_RetailHelp.Use(kStrHelpEAX);
 
 	kGap = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_AUDIO,"ColumnWidth");
+#ifdef __ANDROID__
+	// Android's retail UI font is wider than the desktop font. Keep long labels
+	// such as "Sound effects volume" clear of the slider/value column.
+	kGap += 56;
+#endif
 	kWidth = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_AUDIO,"SliderWidth");
 
 	uint32 dwAdvancedOptions = g_pInterfaceMgr->GetAdvancedOptions();
 	m_bMusicEnabled = (dwAdvancedOptions & AO_MUSIC) != 0;
 
-	m_pSoundVolumeCtrl=AddSlider(IDS_SOUND_FXVOL, IDS_HELP_SOUNDVOL, kGap, kWidth, -1, &m_nSoundVolume);
+	m_pSoundVolumeCtrl=AddSlider(RetailString(IDS_SOUND_FXVOL).c_str(), IDS_HELP_SOUNDVOL, kGap, kWidth, -1, &m_nSoundVolume);
 	m_pSoundVolumeCtrl->Enable( (dwAdvancedOptions & AO_SOUND) );
 	m_pSoundVolumeCtrl->SetSliderRange(SOUND_MIN_VOL, SOUND_MAX_VOL);
 	m_pSoundVolumeCtrl->SetSliderIncrement(SOUND_SLIDER_INC);
 
-	m_pSpeechVolumeCtrl=AddSlider(IDS_SPEECH_FXVOL, IDS_HELP_SPEECHVOL, kGap, kWidth, -1, &m_nSpeechVolume);
+	m_pSpeechVolumeCtrl=AddSlider(RetailString(IDS_SPEECH_FXVOL).c_str(), IDS_HELP_SPEECHVOL, kGap, kWidth, -1, &m_nSpeechVolume);
 	m_pSpeechVolumeCtrl->Enable( (dwAdvancedOptions & AO_SOUND) );
 	m_pSpeechVolumeCtrl->SetSliderRange(SPEECH_MIN_VOL, SPEECH_MAX_VOL);
 	m_pSpeechVolumeCtrl->SetSliderIncrement(SPEECH_SLIDER_INC);
 
-	m_pSoundQualityCtrl=AddToggle(IDS_SOUND_QUALITY, IDS_HELP_SOUNDQUAL, kGap, &m_bSoundQuality);
-	m_pSoundQualityCtrl->SetOnString(LoadTempString(IDS_SOUND_HIGH));
-	m_pSoundQualityCtrl->SetOffString(LoadTempString(IDS_SOUND_LOW));
+	m_pSoundQualityCtrl=AddToggle(RetailString(IDS_SOUND_QUALITY).c_str(), IDS_HELP_SOUNDQUAL, kGap, &m_bSoundQuality);
+	m_pSoundQualityCtrl->SetOnString(RetailString(IDS_SOUND_HIGH).c_str());
+	m_pSoundQualityCtrl->SetOffString(RetailString(IDS_SOUND_LOW).c_str());
 	m_pSoundQualityCtrl->Enable( (dwAdvancedOptions & AO_SOUND) );
 
-	m_pMusicVolumeCtrl = AddSlider(IDS_SOUND_MUSICVOL, IDS_HELP_MUSICVOL, kGap, kWidth, -1, &m_nMusicVolume);
+	m_pMusicVolumeCtrl = AddSlider(RetailString(IDS_SOUND_MUSICVOL).c_str(), IDS_HELP_MUSICVOL, kGap, kWidth, -1, &m_nMusicVolume);
 	m_pMusicVolumeCtrl->Enable( (dwAdvancedOptions & AO_MUSIC) );
 	m_pMusicVolumeCtrl->SetSliderRange(MUSIC_MIN_VOL, MUSIC_MAX_VOL);
 	m_pMusicVolumeCtrl->SetSliderIncrement(MUSIC_SLIDER_INC);
 
-	m_pMusicQualityCtrl=AddToggle(IDS_MUSIC_QUALITY, kStrHelpMusicQuality, kGap, &m_bMusicQuality);
-	m_pMusicQualityCtrl->SetOnString(LoadTempString(IDS_HIGH));
-	m_pMusicQualityCtrl->SetOffString(LoadTempString(IDS_NORMAL));
+	m_pMusicQualityCtrl=AddToggle(RetailString(IDS_MUSIC_QUALITY).c_str(), kStrHelpMusicQuality, kGap, &m_bMusicQuality);
+	m_pMusicQualityCtrl->SetOnString(RetailString(IDS_HIGH).c_str());
+	m_pMusicQualityCtrl->SetOffString(RetailString(IDS_NORMAL).c_str());
 	m_pMusicQualityCtrl->Enable( (dwAdvancedOptions & AO_MUSIC) );
 
 	// Retail reads EAXTogglePos and EAXToggleHeaderWidth, but it does not use them.
 	m_pEAXCtrl=AddToggle(kStrEAX, kStrHelpEAX, kGap, &m_bEAX);
-	m_pEAXCtrl->SetOnString(LoadTempString(IDS_YES));
-	m_pEAXCtrl->SetOffString(LoadTempString(IDS_NO));
+	m_pEAXCtrl->SetOnString(RetailString(IDS_YES).c_str());
+	m_pEAXCtrl->SetOffString(RetailString(IDS_NO).c_str());
 	m_pEAXCtrl->Enable( EAXAvailable() && (dwAdvancedOptions & AO_SOUND) );
 
 	m_EAXImagePos = g_pLayoutMgr->GetScreenCustomPoint(SCREEN_ID_AUDIO,"EAXImagePos");

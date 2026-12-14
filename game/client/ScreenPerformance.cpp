@@ -15,6 +15,8 @@
 #include "ClientRes.h"
 #include "RetailStrings.h"
 
+#include <string>
+
 #include "GameClientShell.h"
 extern CGameClientShell* g_pGameClientShell;
 
@@ -90,14 +92,14 @@ LTBOOL CScreenPerformance::Build()
 #ifdef __ANDROID__
 	// Android's font metrics make the stock two-column gap too narrow for labels
 	// such as "Texture resolution"; keep the value column clear of the label.
-	kGap += 36;
+	kGap += 88;
 #endif
 	kWidth = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_PERFORMANCE,"SliderWidth");
 	uint8 nFontSize = g_pLayoutMgr->GetScreenFontSize((eScreenID)m_nScreenID);
 	uint8 nListFontSize = (uint8)g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_PERFORMANCE,"ListFontSize");
 	int nListSpacing = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_PERFORMANCE,"ListSpacing");
 
-	CreateTitle(IDS_TITLE_PERFORMANCE);
+	CreateTitle(RetailString(IDS_TITLE_PERFORMANCE).c_str());
 	m_RetailHelp.Use(kStrHelpTextureRes);
 	m_RetailHelp.Use(kStrHelpPolyGridBump);
 	m_RetailHelp.Use(kStrHelpPolyGridFresnel);
@@ -108,38 +110,49 @@ LTBOOL CScreenPerformance::Build()
 	m_RetailHelp.Use(kStrHelpTracers);
 	m_RetailHelp.Use(kStrHelpEnvDetail);
 
-	m_pPerformance = AddCycle(IDS_PERFORMANCE,IDS_HELP_PERFORMANCE,kGap,&m_nOverall);
+	m_RetailHelp.Use(IDS_HELP_PERFORMANCE);
+	m_RetailHelp.Use(IDS_HELP_TEXTURE_RES);
+	m_RetailHelp.Use(IDS_HELP_SFX);
+	m_RetailHelp.Use(IDS_HELP_ADVDISPLAY);
+	m_pPerformance = AddCycle(RetailString(IDS_PERFORMANCE).c_str(),IDS_HELP_PERFORMANCE,kGap,&m_nOverall);
 	kNumCfg = g_pPerformanceMgr->m_ConfigList.size();
 
 	for (int i = 0; i < kNumCfg; i++)
 	{
-		m_pPerformance->AddString(g_pPerformanceMgr->m_ConfigList[i]->szNiceName);
+		if (i == 0)
+			m_pPerformance->AddString(RetailString(IDS_PERFORM_HIGH).c_str());
+		else if (i == 1)
+			m_pPerformance->AddString(RetailString(IDS_PERFORM_MEDIUM).c_str());
+		else if (i == 2)
+			m_pPerformance->AddString(RetailString(IDS_PERFORM_LOW).c_str());
+		else
+			m_pPerformance->AddString(g_pPerformanceMgr->m_ConfigList[i]->szNiceName);
 	}
 
-	char szTmp[64];
-	FormatString(IDS_CUSTOM,szTmp,sizeof(szTmp));
-	m_pPerformance->AddString(szTmp);
+	m_pPerformance->AddString(RetailString(IDS_CUSTOM).c_str());
 
 
 	// Retail CScreenPerformance::Build (1006fbe0): the main rows are Performance, Texture resolution,
 	// Precache assets, Display and Special effects.
 	m_RetailHelp.Use(kStrHelpPrecache);
-	m_pTextureRes = AddCycle(IDS_TEXTURE_RES, kStrHelpTextureRes, kGap, &m_sCfg.nSettings[kPerform_DetailLevel]);
+	m_pTextureRes = AddCycle(RetailString(IDS_TEXTURE_RES).c_str(), kStrHelpTextureRes, kGap, &m_sCfg.nSettings[kPerform_DetailLevel]);
 	m_pTextureRes->AddString(RetailString(kStrDetailLow).c_str());
 	m_pTextureRes->AddString(RetailString(kStrDetailMedium).c_str());
 	m_pTextureRes->AddString(RetailString(kStrDetailHigh).c_str());
 
 	CLTGUICycleCtrl *pPrecache = AddCycle(RetailString(kStrPrecache).c_str(), kStrHelpPrecache, kGap, &m_sCfg.nSettings[kPerform_PreCacheAssets]);
-	pPrecache->AddString(LoadTempString(IDS_OFF));
-	pPrecache->AddString(LoadTempString(IDS_ON));
+	pPrecache->AddString(RetailString(IDS_OFF).c_str());
+	pPrecache->AddString(RetailString(IDS_ON).c_str());
 
-	m_pDisplayItem = AddTextItem(IDS_DISPLAY, CMD_DISPLAY, IDS_HELP_ADVDISPLAY);
-	m_pSFXItem = AddTextItem(IDS_SFX, CMD_SFX, IDS_HELP_SFX);
+	m_pDisplayItem = AddTextItem(RetailString(IDS_DISPLAY).c_str(), CMD_DISPLAY, IDS_HELP_ADVDISPLAY);
+	m_pSFXItem = AddTextItem(RetailString(IDS_SFX).c_str(), CMD_SFX, IDS_HELP_SFX);
 
+	std::string onText = RetailString(IDS_ON);
+	std::string offText = RetailString(IDS_OFF);
 	char szOn[32] = "";
 	char szOff[32] = "";
-	LoadString(IDS_ON,szOn,sizeof(szOn));
-	LoadString(IDS_OFF,szOff,sizeof(szOff));
+	strncpy(szOn, onText.c_str(), sizeof(szOn) - 1);
+	strncpy(szOff, offText.c_str(), sizeof(szOff) - 1);
 	char szFrame[128];
 	g_pLayoutMgr->GetScreenCustomString(SCREEN_ID_PERFORMANCE,"FrameTexture",szFrame,sizeof(szFrame));
 	HTEXTURE hFrame = g_pInterfaceResMgr->GetTexture(szFrame);
@@ -159,11 +172,14 @@ LTBOOL CScreenPerformance::Build()
 	pos.x += 8;
 	pos.y += 8;
 	
-	m_pDisplayLabel = AddTextItem(IDS_DISPLAY, LTNULL, LTNULL, pos, LTTRUE);
+	m_pDisplayLabel = AddTextItem(RetailString(IDS_DISPLAY).c_str(), LTNULL, LTNULL, pos, LTTRUE);
 	m_pDisplayLabel->Show(LTFALSE);
 	rect.top += (nFontSize+8);	
 
 	int listGap = g_pLayoutMgr->GetScreenCustomInt((eScreenID)m_nScreenID,"DisplayColumn");
+#ifdef __ANDROID__
+	listGap += 56;
+#endif
 	nWidth = (rect.right - rect.left) - 32;
 	m_pDisplay = AddList(LTIntPt(rect.left,rect.top),rect.bottom - rect.top, LTTRUE, nWidth);
 	if (m_pDisplay)
@@ -175,7 +191,7 @@ LTBOOL CScreenPerformance::Build()
 
 		CLTGUICycleCtrl *pCtrl = NULL;
 
-		pCtrl = CreateCycle(IDS_DYNAMICLIGHTS, IDS_HELP_DYNAMICLIGHTS,listGap,&m_sCfg.nSettings[kPerform_DynamicLight]);
+		pCtrl = CreateCycle(RetailString(IDS_DYNAMICLIGHTS).c_str(), IDS_HELP_DYNAMICLIGHTS,listGap,&m_sCfg.nSettings[kPerform_DynamicLight]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
@@ -185,50 +201,50 @@ LTBOOL CScreenPerformance::Build()
 		// The retail CRES.DLL has the screen glow strings with these IDs.
 		const int kRetailScreenGlowString = 3265;
 		const int kRetailScreenGlowHelp = 3266;
-		pCtrl = CreateCycle(kRetailScreenGlowString, kRetailScreenGlowHelp, listGap, &m_sCfg.nSettings[kPerform_ScreenGlowEnable]);
+		pCtrl = CreateCycle(RetailString(kRetailScreenGlowString).c_str(), kRetailScreenGlowHelp, listGap, &m_sCfg.nSettings[kPerform_ScreenGlowEnable]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);
 
-		pCtrl = CreateCycle(IDS_POLYGRIDBUMP, kStrHelpPolyGridBump,listGap,&m_sCfg.nSettings[kPerform_PolyGridBumpmap]);
+		pCtrl = CreateCycle(RetailString(IDS_POLYGRIDBUMP).c_str(), kStrHelpPolyGridBump,listGap,&m_sCfg.nSettings[kPerform_PolyGridBumpmap]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
-		pCtrl = CreateCycle(IDS_POLYGRIDFRES, kStrHelpPolyGridFresnel,listGap,&m_sCfg.nSettings[kPerform_PolyGridFresnel]);
+		pCtrl = CreateCycle(RetailString(IDS_POLYGRIDFRES).c_str(), kStrHelpPolyGridFresnel,listGap,&m_sCfg.nSettings[kPerform_PolyGridFresnel]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
 
-		pCtrl = CreateCycle(IDS_ANISOTROPIC, kStrHelpAnisotropic,listGap,&m_sCfg.nSettings[kPerform_AnisotropicFiltering]);
+		pCtrl = CreateCycle(RetailString(IDS_ANISOTROPIC).c_str(), kStrHelpAnisotropic,listGap,&m_sCfg.nSettings[kPerform_AnisotropicFiltering]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
-		pCtrl = CreateCycle(IDS_TRILINEAR, IDS_HELP_TRILINEAR ,listGap,&m_sCfg.nSettings[kPerform_TrilinearFiltering]);
+		pCtrl = CreateCycle(RetailString(IDS_TRILINEAR).c_str(), IDS_HELP_TRILINEAR ,listGap,&m_sCfg.nSettings[kPerform_TrilinearFiltering]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
-		pCtrl = CreateCycle(IDS_ENVIRONMENT_MAP, kStrHelpEnvironmentMap,listGap,&m_sCfg.nSettings[kPerform_EnvironmentMapping]);
+		pCtrl = CreateCycle(RetailString(IDS_ENVIRONMENT_MAP).c_str(), kStrHelpEnvironmentMap,listGap,&m_sCfg.nSettings[kPerform_EnvironmentMapping]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 
-		pCtrl = CreateCycle(IDS_DETAILTEXTURES, kStrHelpDetailTextures,listGap,&m_sCfg.nSettings[kPerform_DetailTextures]);
+		pCtrl = CreateCycle(RetailString(IDS_DETAILTEXTURES).c_str(), kStrHelpDetailTextures,listGap,&m_sCfg.nSettings[kPerform_DetailTextures]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 
-		pCtrl = CreateCycle(IDS_TRIPLE_BUFF, kStrHelpTripleBuffer,listGap, &m_sCfg.nSettings[kPerform_TripleBuffering]);
+		pCtrl = CreateCycle(RetailString(IDS_TRIPLE_BUFF).c_str(), kStrHelpTripleBuffer,listGap, &m_sCfg.nSettings[kPerform_TripleBuffering]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
@@ -258,11 +274,14 @@ LTBOOL CScreenPerformance::Build()
 	pos.x += 8;
 	pos.y += 8;
 
-	m_pSFXLabel = AddTextItem(IDS_SFX, LTNULL, LTNULL, LTIntPt(rect.left,rect.top), LTTRUE);
+	m_pSFXLabel = AddTextItem(RetailString(IDS_SFX).c_str(), LTNULL, LTNULL, LTIntPt(rect.left,rect.top), LTTRUE);
 	m_pSFXLabel->Show(LTFALSE);
 	rect.top += (nFontSize+8);	
 	
 	listGap = g_pLayoutMgr->GetScreenCustomInt((eScreenID)m_nScreenID,"SFXColumn");
+#ifdef __ANDROID__
+	listGap += 56;
+#endif
 	nWidth = (rect.right - rect.left) - 32;
 	m_pSFX = AddList(LTIntPt(rect.left,rect.top),rect.bottom - rect.top, LTTRUE, nWidth);
 	if (m_pSFX)
@@ -272,24 +291,24 @@ LTBOOL CScreenPerformance::Build()
 		m_pSFX->Show(LTFALSE);
 		m_pSFX->SetItemSpacing(nListSpacing);
 
-		CLTGUICycleCtrl *pCtrl = CreateCycle(IDS_TRACERS, kStrHelpTracers, listGap, &m_sCfg.nSettings[kPerform_Tracers]);
+		CLTGUICycleCtrl *pCtrl = CreateCycle(RetailString(IDS_TRACERS).c_str(), kStrHelpTracers, listGap, &m_sCfg.nSettings[kPerform_Tracers]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pSFX->AddControl(pCtrl);
 
-		pCtrl = CreateCycle(IDS_ENV_DETAIL, kStrHelpEnvDetail, listGap, &m_sCfg.nSettings[kPerform_EnvironmentalDetail]);
-		pCtrl->AddString(LoadTempString(IDS_OFF));
-		pCtrl->AddString(LoadTempString(IDS_LOW));
-		pCtrl->AddString(LoadTempString(IDS_MEDIUM));
-		pCtrl->AddString(LoadTempString(IDS_HIGH));
+		pCtrl = CreateCycle(RetailString(IDS_ENV_DETAIL).c_str(), kStrHelpEnvDetail, listGap, &m_sCfg.nSettings[kPerform_EnvironmentalDetail]);
+		pCtrl->AddString(RetailString(IDS_OFF).c_str());
+		pCtrl->AddString(RetailString(IDS_LOW).c_str());
+		pCtrl->AddString(RetailString(IDS_MEDIUM).c_str());
+		pCtrl->AddString(RetailString(IDS_HIGH).c_str());
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pSFX->AddControl(pCtrl);
 
-		pCtrl = CreateCycle(IDS_FX_DETAIL, IDS_HELP_FX_DETAIL, listGap, &m_sCfg.nSettings[kPerform_FXDetail]);
-		pCtrl->AddString(LoadTempString(IDS_LOW));
-		pCtrl->AddString(LoadTempString(IDS_MEDIUM));
-		pCtrl->AddString(LoadTempString(IDS_HIGH));
+		pCtrl = CreateCycle(RetailString(IDS_FX_DETAIL).c_str(), IDS_HELP_FX_DETAIL, listGap, &m_sCfg.nSettings[kPerform_FXDetail]);
+		pCtrl->AddString(RetailString(IDS_LOW).c_str());
+		pCtrl->AddString(RetailString(IDS_MEDIUM).c_str());
+		pCtrl->AddString(RetailString(IDS_HIGH).c_str());
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pSFX->AddControl(pCtrl);
 	}

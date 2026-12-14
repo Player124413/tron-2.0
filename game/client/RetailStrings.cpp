@@ -372,6 +372,90 @@ namespace
 		{
 			case 2558: return "Включить EAX";
 			case 2559: return "Включает расширенные звуковые эффекты EAX.";
+			// Russian resource fallbacks for the audio and mouse screens. Keep labels
+			// concise: these controls share a fixed-width two-column Android layout.
+			case 511: return "Производительность";
+			case 512: return "Звук";
+			case 514: return "Мышь";
+			case 528: return "Настройки игры";
+			case 755: return "Субтитры";
+			case 868: return "Всегда бежать";
+			case 30020: return "Сложность";
+			case 632: return "Покачивание камеры";
+			case 633: return "Покачивание оружия";
+			case 637: return "Длительность сообщений";
+			case 869: return "Легко";
+			case 870: return "Нормальная";
+			case 871: return "Сложно";
+			case 764: return "Включить или выключить субтитры.";
+			case 150: return "Выберите уровень сложности.";
+			case 160: return "Включает автоматический бег.";
+			case 634: return "Настройка покачивания камеры.";
+			case 635: return "Настройка покачивания оружия.";
+			case 636: return "Настройка длительности сообщений.";
+			case 3245: return "Автонаведение диска";
+			case 3246: return "Автонаведение диска на врагов.";
+			case 554: return "Настраиваемый";
+			case 674: return "Детальные текстуры";
+			case 676: return "Отражение окружения";
+			case 678: return "Динамическое освещение";
+			case 680: return "Тройная буферизация";
+			case 783: return "Рельефная сетка";
+			case 785: return "Отражение сетки";
+			case 818: return "Трилинейная фильтрация";
+			case 820: return "Анизотропная фильтрация";
+			case 823: return "Следы выстрелов";
+			case 830: return "Детализация эффектов окружения";
+			case 1073: return "Качество эффектов";
+			case 3265: return "Свечение экрана";
+			case 3266: return "Включить свечение экрана.";
+			case 781: return "Спецэффекты";
+			case 1064: return "Высокая";
+			case 1065: return "Средняя";
+			case 1066: return "Низкая";
+			case 779: return "Производительность";
+			case 787: return "Разрешение текстур";
+			case 588: return "Дисплей";
+			case 843: return "Настраиваемый";
+			case 841: return "Среднее";
+			case 834: return "Громкость музыки";
+			case 835: return "Звуковые эффекты";
+			case 836: return "Громкость эффектов";
+			case 837: return "Качество эффектов";
+			case 840: return "Низкое";
+			case 842: return "Высокое";
+			case 794: return "Высокое";
+			case 795: return "Низкое";
+			case 963: return "Громкость речи";
+			case 1043: return "Качество музыки";
+			case 552: return "Обычное";
+			case 555: return "Вкл.";
+			case 556: return "Выкл.";
+			case 557: return "Да";
+			case 558: return "Нет";
+			case 844: return "Управление мышью";
+			case 847: return "Чувствительность мыши";
+			case 848: return "Сглаживание мыши";
+			case 846: return "Инверсия оси Y";
+			case 30121: return "Инверсия камеры светоцикла";
+			case 30122: return "Инвертировать управление камерой светоцикла.";
+			case 689: return "Настройка громкости звуковых эффектов.";
+			case 690: return "Настройка качества звуковых эффектов.";
+			case 692: return "Настройка громкости музыки.";
+			case 964: return "Настройка громкости речи.";
+			case 700: return "Инвертировать вертикальную ось мыши.";
+			case 701: return "Включить обзор мышью.";
+			case 702: return "Настройка чувствительности мыши.";
+			case 703: return "Настройка сглаживания мыши.";
+			case 547: return "Качество музыки: низкое или высокое.";
+			case 181: return "Настройка громкости звуковых эффектов.";
+			case 182: return "Настройка качества звуковых эффектов.";
+			case 184: return "Настройка громкости музыки.";
+			case 468: return "Настройка громкости речи.";
+			case 193: return "Включить обзор мышью.";
+			case 194: return "Настройка чувствительности мыши.";
+			case 195: return "Настройка сглаживания мыши.";
+			case 192: return "Инвертировать вертикальную ось мыши.";
 			case 30113: return "Камера светоцикла: вид сзади";
 			case 30114: return "Включить вид сзади при езде на светоцикле.";
 			case 30115: return "Скорость камеры светоцикла";
@@ -687,7 +771,9 @@ bool IsRussianLanguageEnabled()
 	}();
 	return s_bRussian;
 #else
-	return true;
+	// Non-Android builds use the game's selected/default language resources. Do not
+	// force the Russian fallback table on English desktop or browser builds.
+	return false;
 #endif
 }
 

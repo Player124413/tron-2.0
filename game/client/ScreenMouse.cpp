@@ -56,36 +56,47 @@ CScreenMouse::~CScreenMouse()
 // Build the screen
 LTBOOL CScreenMouse::Build()
 {
-	CreateTitle(IDS_TITLE_MOUSE);
+	CreateTitle(RetailString(IDS_TITLE_MOUSE).c_str());
 	
 	kGap = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_MOUSE,"ColumnWidth");
+#ifdef __ANDROID__
+	// Separate Android's larger text from the value/control column.
+	kGap += 56;
+#endif
 	kWidth = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_MOUSE,"SliderWidth");
 
 	//Always mouse look
 	char szYes[16];
 	char szNo[16];
-	FormatString(IDS_YES,szYes,sizeof(szYes));
-	FormatString(IDS_NO,szNo,sizeof(szNo));
-	CLTGUIToggle* pToggle = AddToggle(IDS_MOUSE_MOUSELOOK, IDS_HELP_MOUSELOOK, kGap, &m_bMouseLook );
+	strncpy(szYes, RetailString(IDS_YES).c_str(), sizeof(szYes) - 1);
+	szYes[sizeof(szYes) - 1] = '\0';
+	strncpy(szNo, RetailString(IDS_NO).c_str(), sizeof(szNo) - 1);
+	szNo[sizeof(szNo) - 1] = '\0';
+	m_RetailHelp.Use(IDS_HELP_MOUSELOOK);
+	m_RetailHelp.Use(IDS_HELP_MOUSE_SENSE);
+	m_RetailHelp.Use(kStrHelpSmoothing);
+	m_RetailHelp.Use(IDS_HELP_INVERTY);
+	m_RetailHelp.Use(IDS_HELP_LC_INVERT_MOUSE);
+	CLTGUIToggle* pToggle = AddToggle(RetailString(IDS_MOUSE_MOUSELOOK).c_str(), IDS_HELP_MOUSELOOK, kGap, &m_bMouseLook );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
 	//mouse sensitivity
-	m_pSensitivityCtrl= AddSlider(IDS_MOUSE_SENSITIVITY, IDS_HELP_MOUSE_SENSE, kGap, kWidth, -1, &m_nSensitivity);
+	m_pSensitivityCtrl= AddSlider(RetailString(IDS_MOUSE_SENSITIVITY).c_str(), IDS_HELP_MOUSE_SENSE, kGap, kWidth, -1, &m_nSensitivity);
 	m_pSensitivityCtrl->SetSliderRange(0, 10);
 	m_pSensitivityCtrl->SetSliderIncrement(1);
 
 	//mouse responsiveness
-	m_pInputCtrl=AddSlider(IDS_MOUSE_INPUTRATE, kStrHelpSmoothing, kGap, kWidth, -1,  &m_nInputRate);
+	m_pInputCtrl=AddSlider(RetailString(IDS_MOUSE_INPUTRATE).c_str(), kStrHelpSmoothing, kGap, kWidth, -1,  &m_nInputRate);
 	m_pInputCtrl->SetSliderRange(0, 40);
 	m_pInputCtrl->SetSliderIncrement(2);
 
 	//invert mouse
-	pToggle = AddToggle(IDS_MOUSE_INVERTYAXIS, IDS_HELP_INVERTY, kGap, &m_bInvertY );
+	pToggle = AddToggle(RetailString(IDS_MOUSE_INVERTYAXIS).c_str(), IDS_HELP_INVERTY, kGap, &m_bInvertY );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
-	pToggle = AddToggle(IDS_LC_INVERT_MOUSE, IDS_HELP_LC_INVERT_MOUSE, kGap, &m_bInvertLCMouse );
+	pToggle = AddToggle(RetailString(IDS_LC_INVERT_MOUSE).c_str(), IDS_HELP_LC_INVERT_MOUSE, kGap, &m_bInvertLCMouse );
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
@@ -143,7 +154,6 @@ void CScreenMouse::OnFocus(LTBOOL bFocus)
 }
 void CScreenMouse::GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen)
 {
-	if (dwHelpId == kStrHelpSmoothing && LoadRetailString(dwHelpId, buffer, bufLen))
-		return;
-	CBaseScreen::GetHelpString(dwHelpId, nControlIndex, buffer, bufLen);
+	if (!m_RetailHelp.Get(dwHelpId, buffer, bufLen))
+		CBaseScreen::GetHelpString(dwHelpId, nControlIndex, buffer, bufLen);
 }

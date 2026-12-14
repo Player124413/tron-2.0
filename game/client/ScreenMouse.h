@@ -17,6 +17,7 @@
 #endif // _MSC_VER > 1000
 
 #include "BaseScreen.h"
+#include "RetailStrings.h"
 
 class CScreenMouse : public CBaseScreen
 {
@@ -41,6 +42,7 @@ protected:
 	int		m_nSensitivity;
 	int	  	m_nVehicleTurn;
 
+	CRetailHelp	m_RetailHelp;
 	CLTGUISlider			*m_pInputCtrl;
 	CLTGUISlider			*m_pSensitivityCtrl;
 
