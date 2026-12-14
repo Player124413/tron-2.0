@@ -13,7 +13,6 @@ import android.util.Log;
 import org.libsdl.app.SDLActivity;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.List;
 
@@ -53,18 +52,6 @@ public class TronActivity extends SDLActivity {
      */
     @Override
     protected String[] getArguments() {
-        // Game text follows the optional Russian resource archive, not the launcher's
-        // own UI language. Without russian.rez the game must remain wholly English.
-        boolean russian = new File(GameData.folder(this), "russian.rez").isFile();
-        File languageFile = new File(GameData.folder(this), "launcher-language.txt");
-        try (FileOutputStream out = new FileOutputStream(languageFile, false)) {
-            out.write((russian ? "ru\n" : "en\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-            Log.i(TAG, "Game language selected from russian.rez: " + (russian ? "Russian" : "English"));
-        } catch (IOException e) {
-            languageFile.delete();
-            Log.w(TAG, "Cannot store the language selected from russian.rez", e);
-        }
-
         java.util.ArrayList<String> args = new java.util.ArrayList<String>();
         java.util.Collections.addAll(args,
                 "-rez", "GameDLL.rez",

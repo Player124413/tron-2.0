@@ -758,34 +758,24 @@ namespace
 
 bool IsRussianLanguageEnabled()
 {
-#ifdef __ANDROID__
-	static const bool s_bRussian = []() {
-		FILE* pFile = fopen("launcher-language.txt", "rb");
-		if (!pFile)
-		{
-			fprintf(stderr, "LTRUS: launcher-language.txt missing; using English strings\n");
-			return false;
-		}
-		char language[8] = {};
-		fgets(language, sizeof(language), pFile);
-		fclose(pFile);
-		const bool russian = language[0] == 'r' && language[1] == 'u';
-		fprintf(stderr, "LTRUS: russian.rez language override=%s\n", russian ? "Russian" : "English");
-		return russian;
-	}();
-	return s_bRussian;
-#else
-	// CRES.LLD is supplied by russian.rez. Its presence is the language switch for
-	// desktop and browser builds too; without that archive, keep the retail English UI.
+	// The Russian patch archive supplies CRES.LLD. The mounted resource, not a
+	// launcher preference or stale setting file, is the sole switch for game text.
 	static const bool s_bRussian = []() {
 		ILTStream* pStream = LTNULL;
 		if (g_pLTClient->OpenFile("CRES.LLD", &pStream) != LT_OK || !pStream)
+		{
+#ifdef __ANDROID__
+			fprintf(stderr, "LTRUS: CRES.LLD absent; using English game strings\n");
+#endif
 			return false;
+		}
 		pStream->Release();
+#ifdef __ANDROID__
+		fprintf(stderr, "LTRUS: CRES.LLD mounted; using Russian game strings\n");
+#endif
 		return true;
 	}();
 	return s_bRussian;
-#endif
 }
 
 uint32 LoadRussianString(int nId, char* pBuf, uint32 nBufLen)
