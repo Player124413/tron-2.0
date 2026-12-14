@@ -770,14 +770,21 @@ bool IsRussianLanguageEnabled()
 		fgets(language, sizeof(language), pFile);
 		fclose(pFile);
 		const bool russian = language[0] == 'r' && language[1] == 'u';
-		fprintf(stderr, "LTRUS: launcher language override=%s\n", russian ? "Russian" : "English");
+		fprintf(stderr, "LTRUS: russian.rez language override=%s\n", russian ? "Russian" : "English");
 		return russian;
 	}();
 	return s_bRussian;
 #else
-	// Non-Android builds use the game's selected/default language resources. Do not
-	// force the Russian fallback table on English desktop or browser builds.
-	return false;
+	// CRES.LLD is supplied by russian.rez. Its presence is the language switch for
+	// desktop and browser builds too; without that archive, keep the retail English UI.
+	static const bool s_bRussian = []() {
+		ILTStream* pStream = LTNULL;
+		if (g_pLTClient->OpenFile("CRES.LLD", &pStream) != LT_OK || !pStream)
+			return false;
+		pStream->Release();
+		return true;
+	}();
+	return s_bRussian;
 #endif
 }
 
