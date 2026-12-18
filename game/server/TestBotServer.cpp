@@ -183,6 +183,14 @@ namespace
 			s += "null";
 	}
 
+	void AppendNumber3(std::string& s, float f)
+	{
+		if (std::isfinite(f))
+			AppendF(s, "%.3f", f);
+		else
+			s += "null";
+	}
+
 	void AppendVector(std::string& s, const LTVector& v)
 	{
 		s += "[";
@@ -192,6 +200,26 @@ namespace
 		s += ",";
 		AppendNumber(s, v.z);
 		s += "]";
+	}
+
+	// Why a shot at the character does no damage now, or an empty text. The level data decides the first three
+	// (death, the CANDAMAGE and DAMAGESCALAR messages). A SETDIMS model key can shrink a character under the ground:
+	// m05-01 probe p1 (2026-12-15), the Seeker at dims 30 took 8 Suffusion and disc shots with no damage.
+	std::string ImmuneReason(CCharacter* pChar)
+	{
+		CDestructible* pDamage = pChar->GetDestructible();
+		if (pChar->IsDead() || pDamage->IsDead()) return "dead";
+		if (!pDamage->GetCanDamage()) return "CANDAMAGE 0";
+		if (pDamage->GetDamageScalar() <= 0.0f) return "DAMAGESCALAR 0";
+		LTVector vDims, vBase;
+		g_pPhysicsLT->GetObjectDims(pChar->m_hObject, &vDims);
+		if (g_pCommonLT->GetModelAnimUserDims(pChar->m_hObject, &vBase, 0) == LT_OK && vDims.y < 0.5f * vBase.y)
+		{
+			std::string s;
+			AppendF(s, "burrowed: height %.0f, %.0f in the base pose", 2.0f * vDims.y, 2.0f * vBase.y);
+			return s;
+		}
+		return "";
 	}
 
 	// The JSON object of one object, as seen from the player eye.
@@ -226,8 +254,19 @@ namespace
 		{
 			Door* pDoor = (Door*)g_pLTServer->HandleToObject(hObj);
 			if (pDoor && pPlayer) AppendF(s, ",\"doorLocked\":%s,\"doorState\":%d", pDoor->IsLockedForCharacter(pPlayer->m_hObject) ? "true" : "false", pDoor->GetState());
-			if (pDoor) AppendF(s, ",\"doorAge\":%.3f,\"doorTimes\":[%.3f,%.3f],\"doorEnds\":[%.1f,%.1f]", pDoor->GetMoveAge(), pDoor->GetPowerOnTime(), pDoor->GetPowerOffTime(),
-				pDoor->GetOffPos().y, pDoor->GetOnPos().y);
+			// ActiveWorldModel sets its move time only at the first move, so a door that never moved can give garbage.
+			if (pDoor)
+			{
+				if (!std::isfinite(pDoor->GetMoveAge()))
+					g_pLTServer->CPrint("TestBot: door %s has a move time that is not finite: the state gives null", GetName(hObj).c_str());
+				s += ",\"doorAge\":";
+				AppendNumber3(s, pDoor->GetMoveAge());
+				s += ",\"doorTimes\":[";
+				AppendNumber3(s, pDoor->GetPowerOnTime());
+				s += ",";
+				AppendNumber3(s, pDoor->GetPowerOffTime());
+				AppendF(s, "],\"doorEnds\":[%.1f,%.1f]", pDoor->GetOffPos().y, pDoor->GetOnPos().y);
+			}
 		}
 		if (GetClass(hObj) == "BinaryBit")
 		{
@@ -251,9 +290,14 @@ namespace
 		{
 			CDestructible* pDamage = pChar->GetDestructible();
 			AppendF(s, ",\"health\":%.0f,\"dead\":%s", pDamage->GetHitPoints(), pChar->IsDead() ? "true" : "false");
+			std::string sImmune = ImmuneReason(pChar);
+			AppendF(s, ",\"canDamage\":%s,\"damageScalar\":%.2f,\"hittable\":%s", pDamage->GetCanDamage() ? "true" : "false", pDamage->GetDamageScalar(),
+				sImmune.empty() ? "true" : "false");
+			if (!sImmune.empty()) s += ",\"immune\":" + JsonString(sImmune.c_str());
 			if (pPlayer && pChar != pPlayer)
 			{
 				AppendF(s, ",\"alignment\":\"%s\"", AlignmentName(GetRelativeAlignment(pPlayer->GetRelationSet(), pChar->GetRelationData())));
+				s += ",\"fireline\":" + JsonString(TestBotThreats::DescribeFireLine(pPlayer, GetEyePos(pPlayer), vPos).c_str());
 			}
 			if (IsAI(hObj))
 			{
@@ -610,6 +654,19 @@ namespace
 		{
 			const int nSlot = atoi(szArgs + 5);
 			SendReply(hClient, nId, true, LTNULL, szArgs[0] == 's' ? TestBotThreats::SaveTally(nSlot) : TestBotThreats::LoadTally(nSlot));
+			return;
+		}
+		if (sVerb == "zone")
+		{
+			// zone <x> <y> <z> <radius> <height>
+			LTVector vCentre;
+			float fRadius = 0.0f, fHeight = 0.0f;
+			if (sscanf(szArgs, "%f %f %f %f %f", &vCentre.x, &vCentre.y, &vCentre.z, &fRadius, &fHeight) != 5)
+			{
+				SendReply(hClient, nId, false, LTNULL, "needs zone <x> <y> <z> <radius> <height>");
+				return;
+			}
+			SendReply(hClient, nId, true, LTNULL, TestBotThreats::DescribeZone(pPlayer, vCentre, fRadius, fHeight));
 			return;
 		}
 		if (sVerb == "tally")

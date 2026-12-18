@@ -27,11 +27,14 @@
 //                                        After a failed command, grab fails, and a line with an empty $n is skipped.
 //   grab-all <regex>                     as grab, but it also fails if a line failed since the last grab or grab-all:
 //                                        the check at the end of a stage of optional lines
+//   grab-any <regex>                     as grab, also after a failed command: for example the names in a failed "zone" result
 //   $<n> <line>                          runs the line only if $<n> has a value
 //   !$<n> <line>                         runs the line only if $<n> has no value, for example a retry after a failure
 //   ?<command>                           a failure of this command does not stop the script
 //   ~<command>                           (after ?, !$<n> or $<n>) an expected failure: it does not count for grab-all
 //   end                                  ends the script here, for example "$1 end" after the level changed
+//   retryskip <label>...                 after the k-th load of the last checkpoint, goes on after "label <k-th name>"
+//                                        (the list repeats); on the first pass it does nothing: each retry does other work
 // Each bot command gets the id s<line number>. The script stops at the first failure.
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -249,36 +252,47 @@ let failed = false;
 let deadSince = 0;
 // Sends one bot command and waits for its result. Null if the game stopped or did not answer.
 async function runBot(id, line) {
+  return (await runBots([[id, line]]))[0];
+}
+// Sends the commands in one write of the command file, then waits for the result of each one, in order.
+// The bot starts one queued command per frame: a batch costs about one frame per command, not one poll of the driver.
+// The result of each command is null if the game stopped or did not answer.
+async function runBots(cmds) {
   const t = ((Date.now() - start) / 1000).toFixed(1);
   // The bot renames the command file, reads it and removes it. A line appended between the rename and the read
   // goes into the removed file. So the command file appears only whole, by a rename, after the bot took the last one.
   const waitUntil = Date.now() + 5000;
   while (existsSync(cmdFile) && Date.now() < waitUntil) await sleep(0.05);
   const pending = existsSync(cmdFile) ? readFileSync(cmdFile, "utf8") : "";
-  writeFileSync(cmdFile + ".new", `${pending}@${id} ${line}\n`);
+  writeFileSync(cmdFile + ".new", pending + cmds.map(([id, line]) => `@${id} ${line}\n`).join(""));
   renameSync(cmdFile + ".new", cmdFile);
-  let result = null;
+  const found = new Map();
   const cap = Date.now() + Number(opts["cmd-timeout"] ?? 900) * 1000;
-  while (!result && !exited && Date.now() < cap) {
+  while (found.size < cmds.length && !exited && Date.now() < cap) {
     for (const l of readBot()) {
       watchPostload(l);
-      const r = l.match(new RegExp(`LTBOT ${id} (ok|fail) ?(.*)$`));
-      if (r) result = r;
+      const r = l.match(/LTBOT (\S+) (ok|fail) ?(.*)$/);
+      if (r && cmds.some(([id]) => id === r[1]) && !found.has(r[1])) found.set(r[1], [r[0], r[2], r[3]]);
     }
     watchPostload("");
-    if (!result) await sleep(0.1);
+    if (found.size < cmds.length) await sleep(0.1);
   }
-  if (!result) {
-    say(`[${t}] ${id} ${line} -> no result: ${exited ? "the game stopped" : "no answer in real time (--cmd-timeout)"}`);
-    failed = true;
-    return null;
+  const results = [];
+  for (const [id, line] of cmds) {
+    const result = found.get(id) ?? null;
+    results.push(result);
+    if (!result) {
+      say(`[${t}] ${id} ${line} -> no result: ${exited ? "the game stopped" : "no answer in real time (--cmd-timeout)"}`);
+      failed = true;
+      continue;
+    }
+    lastResult = result[2];
+    lastFailed = result[1] === "fail";
+    if (lastFailed && /the player (is dead|died)|the mission failed/.test(lastResult) && !deadSince) deadSince = Date.now();
+    if (/^load /.test(line)) deadSince = 0;
+    say(`[${((Date.now() - start) / 1000).toFixed(1)}] ${id} ${line} -> ${result[1]} ${result[2]}`);
   }
-  lastResult = result[2];
-  lastFailed = result[1] === "fail";
-  if (lastFailed && /the player (is dead|died)/.test(lastResult) && !deadSince) deadSince = Date.now();
-  if (/^load /.test(line)) deadSince = 0;
-  say(`[${((Date.now() - start) / 1000).toFixed(1)}] ${id} ${line} -> ${result[1]} ${result[2]}`);
-  return result;
+  return results;
 }
 
 const lines = scriptLines;
@@ -289,7 +303,7 @@ if (scenario) {
   if (!r || r[1] !== "ok") failed = true;
 }
 // The bot settings live in the bot process, not in a save: a checkpoint keeps the settings of its line, and a retry sets them again.
-const settingKinds = ["timescale", "speed", "climb", "guard", "notes", "react", "alarms", "cinematics", "outrun", "aura", "reserve", "noitem", "noweapon", "hogbudget"];
+const settingKinds = ["timescale", "speed", "climb", "guard", "notes", "react", "immune", "alarms", "cinematics", "outrun", "aura", "reserve", "noitem", "noweapon", "hogbudget"];
 let settings = new Map();
 function keepSetting(line) {
   const w = line.split(" ");
@@ -305,7 +319,7 @@ let checkpoints = [];
 let retries = 0;
 for (let n = 0; n < lines.length; n++) {
   if (!failed && deadSince && Date.now() - deadSince > 20000) {
-    say(`[${((Date.now() - start) / 1000).toFixed(1)}] the player is dead for 20 s with no load`);
+    say(`[${((Date.now() - start) / 1000).toFixed(1)}] the player is dead or the mission failed, for 20 s with no load`);
     failed = true;
   }
   if (failed) {
@@ -314,11 +328,17 @@ for (let n = 0; n < lines.length; n++) {
     const cp = checkpoints[checkpoints.length - 1];
     if (!cp || exited) break;
     cp.tries--;
+    cp.loads++;
     retries++;
     failed = false;
     say(`[${((Date.now() - start) / 1000).toFixed(1)}] retry ${retries}: load checkpoint ${cp.slot} of line ${cp.line + 1}, ${cp.tries} tries left there`);
     const r = await runBot(`r${retries}l`, `load ${cp.slot}`);
     if (!r) break;
+    // The settings of the failed play must not run in the wait for play: a guard or react fight there killed
+    // the player after a load (chain5: m05-01 at the Seeker, m09-01 at checkpoint 84).
+    settings = new Map(cp.settings);
+    // The player can stand in enemy fire after the load: all the settings go to the bot in one batch.
+    if (r[1] === "ok" && settings.size) await runBots([...settings.values()].map((l, k) => [`r${retries}s${k}`, l]));
     // Right after a load the client can still report the death of the play before (t119a): ask again.
     let p = null;
     for (let k = 0; r[1] === "ok" && k < 4 && !exited && (!p || p[1] !== "ok"); ++k) {
@@ -334,9 +354,6 @@ for (let n = 0; n < lines.length; n++) {
       continue;
     }
     deadSince = 0;
-    settings = new Map(cp.settings);
-    let k = 0;
-    for (const l of settings.values()) await runBot(`r${retries}s${k++}`, l);
     vars = [];
     lastFailed = false;
     failedSinceGrab = false;
@@ -400,7 +417,25 @@ for (let n = 0; n < lines.length; n++) {
       continue;
     }
     checkpoints = checkpoints.filter((c) => c.slot !== m[1]);
-    checkpoints.push({ slot: m[1], line: n, tries: Number(m[2] ?? 3), settings: new Map(settings) });
+    checkpoints.push({ slot: m[1], line: n, tries: Number(m[2] ?? 3), loads: 0, settings: new Map(settings) });
+    continue;
+  }
+  if ((m = line.match(/^retryskip (.+)$/))) {
+    const cp = checkpoints[checkpoints.length - 1];
+    if (!cp || !cp.loads) {
+      say(`[${t}] ${line} -> first pass: no skip`);
+      continue;
+    }
+    const names = m[1].trim().split(/\s+/);
+    const name = names[(cp.loads - 1) % names.length];
+    const to = lines.findIndex((l, i) => i > n && l.trim() === `label ${name}`);
+    if (to < 0) {
+      say(`[${t}] ${line} -> fail: no line "label ${name}" after line ${n + 1}`);
+      failed = true;
+      break;
+    }
+    say(`[${t}] ${line} -> load ${cp.loads} of checkpoint ${cp.slot}: skip to line ${to + 1}`);
+    n = to;
     continue;
   }
   if ((m = line.match(/^skipto (\S+)$/))) {
@@ -440,11 +475,11 @@ for (let n = 0; n < lines.length; n++) {
     if (!ok && !optional) failed = true;
     continue;
   }
-  if ((m = line.match(/^grab(-all)? (.*)$/))) {
-    const g = lastFailed || (m[1] && failedSinceGrab) ? null : lastResult.match(new RegExp(m[2], "i"));
+  if ((m = line.match(/^grab(-all|-any)? (.*)$/))) {
+    const g = (lastFailed && m[1] !== "-any") || (m[1] === "-all" && failedSinceGrab) ? null : lastResult.match(new RegExp(m[2], "i"));
     failedSinceGrab = false;
     vars = g ? g.slice(1) : [];
-    say(`[${t}] ${line} -> ${g ? "ok " + vars.join(" ") : "fail: " + (lastFailed || !m[1] ? lastResult : "a line failed since the last grab")}`);
+    say(`[${t}] ${line} -> ${g ? "ok " + vars.join(" ") : "fail: " + (lastFailed || m[1] !== "-all" ? lastResult : "a line failed since the last grab")}`);
     if (!g && !optional) failed = true;
     continue;
   }
@@ -481,13 +516,15 @@ for (let n = 0; n < lines.length; n++) {
     lastFailed = false;
     continue;
   }
-  if ((m = line.match(/^refill(?: (\d+))?((?: (?:energy|health)(?: \d+)?)*)$/))) {
+  if ((m = line.match(/^refill(?: (\d+))?((?: (?:energy|health)(?: \d+)?)*)( run)?$/))) {
     // Uses the patch routines and the core dumps near the player, the nearest first, while the energy or the health
     // is under its target (without a number: the maximum). Without a target, it refills the energy.
+    // With "run", the walks to the items run, and then the speed of the script comes back.
     const want = {};
     for (const w of (m[2] || " energy").trim().matchAll(/(energy|health)(?: (\d+))?/g)) want[w[1]] = w[2] ? Number(w[2]) : Infinity;
     const used = new Set();
     let stopped = false;
+    let ran = false;
     for (let k = 0; k < 6 && !stopped; ++k) {
       const t = ((Date.now() - start) / 1000).toFixed(1);
       const st = await runBot(`${id}a${k}`, `state ${m[1] ?? 1200}`);
@@ -518,8 +555,13 @@ for (let n = 0; n < lines.length; n++) {
       const o = items[0];
       used.add(o.name);
       say(`[${t}] ${line} -> health ${p.health}, energy ${p.energy}: use ${o.class} ${o.name} (gives health ${o.gives[0]}, energy ${o.gives[1]}) at ${o.dist}`);
+      if (m[3] && !ran) {
+        ran = true;
+        if (!(await runBot(`${id}r`, "speed run"))) { stopped = true; break; }
+      }
       if (!(await runBot(`${id}u${k}`, `use ${o.name} timeout 30 reachable`))) stopped = true;
     }
+    if (ran && !exited && !(await runBot(`${id}w`, settings.get("speed") ?? "speed walk"))) stopped = true;
     if (stopped && exited) break;
     lastFailed = false;
     continue;

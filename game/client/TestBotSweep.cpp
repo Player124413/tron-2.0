@@ -36,6 +36,8 @@ namespace
 	const float kSnipeFollowRadius	= 150.0f;
 	// Retail FinderExplosionAmmo: AreaDamage 300 in a radius of 256. A Finder destroyed nearer kills the player.
 	const float kSnipeBlastKeep		= 320.0f;
+	// A Finder that patrols out of the fire range by less than this does not stop the fire.
+	const float kSnipeRangeSlack	= 150.0f;
 
 	std::string Text(const char* szFormat, ...)
 	{
@@ -108,7 +110,7 @@ CTestBot::Status CTestBot::UpdateTallyCommand(Command& cmd, std::string& sResult
 	const Reply* pReply = GetReply(cmd.nRequest);
 	if (!pReply || !pReply->bDone) return kRunning;
 	std::istringstream in(pReply->sText);
-	std::string sLine, sKilled, sRemoved, sAlive, sFinders;
+	std::string sLine, sKilled, sRemoved, sAlive, sFinders, sAlarms;
 	std::getline(in, sResult);
 	while (std::getline(in, sLine))
 	{
@@ -118,9 +120,114 @@ CTestBot::Status CTestBot::UpdateTallyCommand(Command& cmd, std::string& sResult
 		else if (sLine[0] == 'R') sRemoved += " " + sRest;
 		else if (sLine[0] == 'A') sAlive += " " + sRest.substr(0, sRest.find(' ')) + "(" + sRest.substr(sRest.find(' ') + 1) + ")";
 		else if (sLine[0] == 'F') sFinders += " " + sRest;
+		else if (sLine[0] == 'Z') sAlarms += " " + sRest;
 	}
-	sResult += ";killed" + sKilled + ";removed" + sRemoved + ";alive" + sAlive + ";finders" + sFinders;
+	sResult += ";killed" + sKilled + ";removed" + sRemoved + ";alive" + sAlive + ";finders" + sFinders + ";alarms" + sAlarms;
 	return pReply->bOk ? kOk : kFail;
+}
+
+namespace
+{
+	std::string ZoneFormat(const char* szFormat, ...)
+	{
+		char szText[512];
+		va_list args;
+		va_start(args, szFormat);
+		vsnprintf(szText, sizeof(szText), szFormat, args);
+		va_end(args);
+		return szText;
+	}
+
+	bool ZoneNameMatches(const std::vector<std::string>& aNames, const std::string& sName)
+	{
+		for (size_t i = 0; i < aNames.size(); ++i)
+		{
+			const std::string& s = aNames[i];
+			if (!s.empty() && s[s.size() - 1] == '*' ? strncasecmp(s.c_str(), sName.c_str(), s.size() - 1) == 0 : strcasecmp(s.c_str(), sName.c_str()) == 0) return true;
+		}
+		return false;
+	}
+}
+
+// zone <name> <x> <y> <z> <radius> [height <h>] [allow <ai>]... [skip <model>]...: the check of a cleared area. The server
+// lists the live hostile AIs, the live Finders and the security rezzers of the area, also far from the player. It fails if
+// an AI or a Finder lives, or a rezzer is not disabled. An allowed name or a skipped model is in the result, not a failure.
+CTestBot::Status CTestBot::UpdateZoneCommand(Command& cmd, std::string& sResult)
+{
+	const std::vector<std::string>& a = cmd.aArgs;
+	if (a.size() < 5)
+	{
+		sResult = "needs an area: zone <name> <x> <y> <z> <radius> [height <h>] [allow <ai>]... [skip <model>]...";
+		return kFail;
+	}
+	float fHeight = 600.0f;
+	std::vector<std::string> aAllow, aSkip;
+	for (size_t i = 5; i + 1 < a.size(); ++i)
+	{
+		const std::string sKey = LowerText(a[i]);
+		if (sKey == "height") fHeight = (float)atof(a[++i].c_str());
+		else if (sKey == "allow") aAllow.push_back(a[++i]);
+		else if (sKey == "skip") aSkip.push_back(a[++i]);
+	}
+	if (cmd.nStage == 0)
+	{
+		cmd.nRequest = SendRequest(ZoneFormat("zone %s %s %s %s %.0f", a[1].c_str(), a[2].c_str(), a[3].c_str(), a[4].c_str(), fHeight));
+		cmd.nStage = 1;
+		return kRunning;
+	}
+	if (cmd.nStage == 1)
+	{
+		const Reply* pReply = GetReply(cmd.nRequest);
+		if (!pReply || !pReply->bDone) return kRunning;
+		if (!pReply->bOk)
+		{
+			sResult = pReply->sText;
+			return kFail;
+		}
+		cmd.sTarget = pReply->sText;
+		cmd.nRequest = SendRequest("tally");
+		cmd.nStage = 2;
+		return kRunning;
+	}
+	const Reply* pTally = GetReply(cmd.nRequest);
+	if (!pTally || !pTally->bDone) return kRunning;
+	std::istringstream lines(cmd.sTarget);
+	std::string sLine, sAlive, sLeft, sOn, sOff;
+	while (std::getline(lines, sLine))
+	{
+		char szName[128], szModel[128] = "-";
+		float x = 0.0f, y = 0.0f, z = 0.0f, fHealth = 0.0f, fArmor = 0.0f;
+		int nDisabled = 0, nSpawning = 0;
+		if (sscanf(sLine.c_str(), "E %127s %f %f %f %f %127s", szName, &x, &y, &z, &fHealth, szModel) >= 5)
+		{
+			const std::string sAI = ZoneFormat("%s (%s, health %.0f, at %.0f %.0f %.0f)", szName, szModel, fHealth, x, y, z);
+			const bool bLeft = ZoneNameMatches(aAllow, szName) || ZoneNameMatches(aSkip, szModel);
+			(bLeft ? sLeft : sAlive) += (bLeft ? sLeft : sAlive).empty() ? sAI : ", " + sAI;
+		}
+		else if (sscanf(sLine.c_str(), "F %127s %f %f %f %f", szName, &x, &y, &z, &fHealth) == 5)
+		{
+			const std::string sFinder = ZoneFormat("Finder %s (health %.0f, at %.0f %.0f %.0f)", szName, fHealth, x, y, z);
+			const bool bLeft = ZoneNameMatches(aAllow, szName);
+			(bLeft ? sLeft : sAlive) += (bLeft ? sLeft : sAlive).empty() ? sFinder : ", " + sFinder;
+		}
+		else if (sscanf(sLine.c_str(), "Z %127s %f %f %f %d %d %f %f", szName, &x, &y, &z, &nDisabled, &nSpawning, &fHealth, &fArmor) == 8)
+		{
+			if (nDisabled) sOff += (sOff.empty() ? "" : ", ") + std::string(szName);
+			else if (ZoneNameMatches(aAllow, szName)) sLeft += (sLeft.empty() ? "" : ", ") + ZoneFormat("%s on (health %.0f, armor %.0f)", szName, fHealth, fArmor);
+			else sOn += (sOn.empty() ? "" : ", ") + ZoneFormat("%s%s (health %.0f, armor %.0f)", szName, nSpawning ? " spawns" : "", fHealth, fArmor);
+		}
+	}
+	std::string sCount;
+	std::getline(std::istringstream(pTally->sText), sCount);
+	const bool bClear = sAlive.empty() && sOn.empty();
+	sResult = ZoneFormat("zone %s %s", a[0].c_str(), bClear ? "clear" : "not clear");
+	if (!sAlive.empty()) sResult += "; alive: " + sAlive;
+	if (!sOn.empty()) sResult += "; alarms on: " + sOn;
+	if (!sLeft.empty()) sResult += "; left by the script: " + sLeft;
+	if (!sOff.empty()) sResult += "; alarms disabled: " + sOff;
+	sResult += "; tally: " + sCount;
+	Log(cmd.sId, "info", sResult);
+	return bClear ? kOk : kFail;
 }
 
 // sweep <x> <y> <z> <radius> [height <h>] [fight <r>] [minhealth <percent>] [health <part>] [energy <part>] [quiet <s>] [anchor <x> <y> <z>] [lure <s>] [noitem <name>]...
@@ -386,6 +493,9 @@ CTestBot::Status CTestBot::UpdateSweep(Command& cmd, std::string& sResult)
 	LTVector vPlayer, vDims;
 	GetPlayerPos(vPlayer, vDims);
 	std::vector<SweepEnemy> aEnemies;
+	// A shooter out of the area stops each walk of the sweep (the check above has no area): the sweep fights it too.
+	// m09-01 fv23on-6: an IC beyond the area stopped 10 walks in 30 s, no fight started, and the player died.
+	std::vector<SweepEnemy> aOutShooters;
 	std::vector<SweepItem> aItems;
 	std::string sFindersLeft;
 	{
@@ -419,7 +529,11 @@ CTestBot::Status CTestBot::UpdateSweep(Command& cmd, std::string& sResult)
 				continue;
 			}
 			else continue;
-			if (FlatGap(e.vPos, w.vCenter) > w.fRadius || fabsf(e.vPos.y - w.vCenter.y) > w.fHeight) continue;
+			if (FlatGap(e.vPos, w.vCenter) > w.fRadius || fabsf(e.vPos.y - w.vCenter.y) > w.fHeight)
+			{
+				if (e.bShoot && !e.bFinder && e.fDist < w.fFightRadius) aOutShooters.push_back(e);
+				continue;
+			}
 			aEnemies.push_back(e);
 		}
 	}
@@ -442,6 +556,11 @@ CTestBot::Status CTestBot::UpdateSweep(Command& cmd, std::string& sResult)
 	else if (!pShooter && pHitter->fDist < w.fFightRadius + kSweepHitterMargin)
 		pShooter = pHitter;
 	if (pHitter) pNearest = pHitter;
+	for (size_t i = 0; i < aOutShooters.size() && !pShooter; ++i)
+	{
+		pShooter = &aOutShooters[i];
+		Log(cmd.sId, "info", Text("sweep: %s at %.0f, out of the area, can shoot the player: fight", pShooter->sName.c_str(), pShooter->fDist));
+	}
 
 	// 2. Low health or energy, and nothing shoots: a refill first. The disc needs no energy.
 	const float fHealthPart = (float)nHealth / LTMAX(1.0f, (float)g_pPlayerStats->GetMaxHealth());
@@ -687,11 +806,18 @@ CTestBot::Status CTestBot::UpdateSnipe(Command& cmd, std::string& sResult)
 			}
 			else if (LowerText(cmd.aArgs[i]) == "follow")
 				s.bFollow = s.bWalk = true;
+			else if (LowerText(cmd.aArgs[i]) == "range" && i + 1 < cmd.aArgs.size())
+				s.fRange = (float)atof(cmd.aArgs[++i].c_str());
 			else
 			{
-				sResult = "unknown option " + cmd.aArgs[i] + ": snipe <finder> [walk <x> <y> <z> | follow]";
+				sResult = "unknown option " + cmd.aArgs[i] + ": snipe <finder> [walk <x> <y> <z> | follow] [range <n>]";
 				return kFail;
 			}
+		}
+		if (s.fRange > 0.0f && !s.bFollow)
+		{
+			sResult = "range needs follow: snipe <finder> follow range <n>";
+			return kFail;
 		}
 		cmd.nStage = 1;
 	}
@@ -733,7 +859,7 @@ CTestBot::Status CTestBot::UpdateSnipe(Command& cmd, std::string& sResult)
 				sResult = "no Finder " + cmd.aArgs[0] + " with health on the server";
 				return s.bKnown ? kOk : kFail;
 			}
-			sResult = Text("%s is down after %d bursts, %.1f s", cmd.aArgs[0].c_str(), s.nBursts, fNow - cmd.fStart);
+			sResult = Text("%s is down after %d bursts, %.1f s, health %u", cmd.aArgs[0].c_str(), s.nBursts, fNow - cmd.fStart, g_pPlayerStats->GetHealth());
 			return kOk;
 		}
 	}
@@ -743,7 +869,26 @@ CTestBot::Status CTestBot::UpdateSnipe(Command& cmd, std::string& sResult)
 	// walk: the player walks to the point until the Finder sees it, then stops and fires: a walk under its fire only adds hits.
 	// follow: no fixed point and no wait for a patrol. The goal moves with the Finder, and the walk plans again when the
 	// Finder is far from the last goal.
-	if (s.bFollow && !s.bSees)
+	// range: the Suffusion spread (about 0.135 rad) misses a Finder from far. The walk goes on under its fire until the
+	// Finder is in range.
+	if (s.bFollow && s.bSees && s.fRange > 0.0f)
+	{
+		const float fDist = s.vFinder.Dist(vPos);
+		const bool bOut = fDist > (s.bFiring ? s.fRange + kSnipeRangeSlack : s.fRange);
+		if (bOut && !s.bClosing)
+		{
+			if (s.bFiring)
+			{
+				s.bFiring = false;
+				ReleaseAll();
+			}
+			cmd.move.eState = Mover::kIdle;
+			Log(cmd.sId, "info", Text("%s sees the player %.0f away, out of range %.0f: walk on, health %u", cmd.aArgs[0].c_str(), fDist, s.fRange, g_pPlayerStats->GetHealth()));
+		}
+		s.bClosing = bOut;
+		if (bOut) s.bWalk = true;
+	}
+	if (s.bFollow && (!s.bSees || s.bClosing))
 	{
 		if (!s.bKnown) return kRunning;
 		const LTVector vUnder(s.vFinder.x, vPos.y - vDims.y, s.vFinder.z);
@@ -782,7 +927,7 @@ CTestBot::Status CTestBot::UpdateSnipe(Command& cmd, std::string& sResult)
 		ReleaseAll();
 		cmd.move.eState = Mover::kIdle;
 		if (s.bFollow) s.bWalk = false;
-		Log(cmd.sId, "info", Text("%s sees the player: stop the walk at (%.0f %.0f %.0f)", cmd.aArgs[0].c_str(), vPos.x, vPos.y - vDims.y, vPos.z));
+		Log(cmd.sId, "info", Text("%s sees the player: stop the walk at (%.0f %.0f %.0f), %.0f away, health %u", cmd.aArgs[0].c_str(), vPos.x, vPos.y - vDims.y, vPos.z, s.bKnown ? s.vFinder.Dist(vPos) : -1.0f, g_pPlayerStats->GetHealth()));
 	}
 	if (!s.bKnown) return kRunning;
 	const float fNear = s.vFinder.Dist(vPos);
@@ -821,7 +966,7 @@ CTestBot::Status CTestBot::UpdateSnipe(Command& cmd, std::string& sResult)
 		{
 			s.nBursts++;
 			s.fBurstStart = fNow;
-			Log(cmd.sId, "info", Text("burst %d at %s (%.0f %.0f %.0f), %.0f away, energy %u", s.nBursts, cmd.aArgs[0].c_str(), s.vFinder.x, s.vFinder.y, s.vFinder.z, s.vFinder.Dist(vPos), g_pPlayerStats->GetEnergy()));
+			Log(cmd.sId, "info", Text("burst %d at %s (%.0f %.0f %.0f), %.0f away, energy %u, health %u", s.nBursts, cmd.aArgs[0].c_str(), s.vFinder.x, s.vFinder.y, s.vFinder.z, s.vFinder.Dist(vPos), g_pPlayerStats->GetEnergy(), g_pPlayerStats->GetHealth()));
 		}
 		s.bFiring = true;
 		// A press, then a release: with the key held down, no shot of the Suffusion leaves (pk13: 60 s, no hit).

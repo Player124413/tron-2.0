@@ -143,13 +143,24 @@ class CTestBot
 			int			nChosenSlot;	// the slot that a download chose, or -1. A guard fight does not reset it.
 			int			nChooseAgain;	// download: the presses of the slot after the first one
 			int			nNoPathPoses = 0;	// use: the activation poses that failed with no walk path
+			bool		bProcStarted = false;	// subs auto: the last pass started a procedural
 			std::string	sSkipped;	// use: the items of a window that the bot did not take, for the result
 			std::vector<int>	aSlotPSets;	// download: the permission set of each bin slot on the server (0: another item)
+			uint32		nObjRequest = 0;	// fire at: the server request of the target state
+			int			nFireCheck = 0;	// fire at: 0 no state yet, 2 the shot may start, 3 after the release, 4 the health after it is asked
+			float		fHealthBefore = -1.0f;	// fire at: the health of the target before the shot, -1 for an object with no health
+			float		fObjAsked = 0.0f;	// fire at: the time of the last request of the target state
+			float		fImmuneSince = -1.0f;
+			float		fHoldTime = 0.0f;
+			float		fChargeSince = -1.0f;	// fire at: the end of the given hold of a charge weapon, -1 before it
+			std::string	sHoldWhy;	// fire at: the reason of the hold that the log gave last
+			int			nChargeCheck = 0;	// fire at: 0 no state asked at the end of the hold, 1 asked, 2 the charge was kept	// fire at: the start of the hold, -1 without a hold
 			int			nUseHealth;	// use: the health and the energy before the activation, for the result
 			int			nUseEnergy;
 			int			nUseLast;	// use: the health plus the energy at the last frame
 			float		fRiseTime;	// use: the last rise of the health or the energy
 			bool		bTransferSeen;	// use: an energy transfer started after the press
+			bool		bGuardDeferred;	// use: the log tells that a guard fight waits for the end of the press
 			std::string	sValue;
 			size_t		nMsgSeen;
 			std::vector<float>	aClauseTimes;	// wait-for enemy: the last time that each clause was true
@@ -159,6 +170,7 @@ class CTestBot
 			std::vector<LTVector>	aTriedPoses;	// use: the feet of the poses that failed
 			int			nPose;		// use: the pose of the walk; -1 without a pose plan, -2 before the plan
 			int			nApproach;	// use: the approaches (each pose, each stand of the aim sweep)
+			std::string	sFellOut;	// use: a core dump moved where no pose reaches it
 			float		fPoseBest;	// use: the nearest flat distance to the pose, and the time when it last fell
 			float		fPoseBestTime;
 			int			nAimFlips;	// use: the changes of the reticle between on and off the target at a pose
@@ -216,6 +228,7 @@ class CTestBot
 			int			nClip;
 			bool		bDefending;
 			bool		bStuckBlock;	// see mapStuckBlock
+			float		fArmor;		// the most hit points of the armor plates that are on (0: none); a shot that is not a disc loses them
 		};
 		struct Projectile
 		{
@@ -330,9 +343,16 @@ class CTestBot
 			bool		bNoCover;		// fight nocover: no walk to a cover node (m05-02: the cover walks jump gaps and fall)
 			float		fRetreatFloor = 0.4f;	// fight retreat <percent>: the low health share is at least this
 			float		fFriendGap;		// fight friendgap <units>: the friend margin of a shot, 0 for the defaults
+			float		fLeash = 500.0f;	// fight leash <units>: the moves of the fight stay this near its start
+			bool		bLeashSet = false;	// fight leash <units>: the steps to the target also stay in the leash
 			LTVector	vCover;
 			bool		bBlockNow;
 			LTVector	vBlockAt;	// the projectile that the block faces
+			bool		bBlockMode;		// fight block: the power block mode (TestBotBlock.cpp)
+			float		fPowerWaitFrom;	// fight block: the start of the wait in the block for the throw of the target
+			float		fLastPowerAim;
+			std::string	sPowerAimAt;	// fight block: the thrower that the last block aimed at
+			int			nPowerAims, nPowerWaits, nPowerShieldKeeps;
 			int			nRetreatFails;
 			float		fLastHealth;
 			float		fBigHit;	// the largest loss of health in one hit, as a fraction of the maximum
@@ -375,6 +395,7 @@ class CTestBot
 			int			nShieldShots;
 			bool		bHogWeapon = false;	// the hog rule chose the vector weapon (TestBotHog.cpp)
 			bool		bNoHog = false;
+			int			nForceWeapon = -1;	// fight weapon <name>: the only weapon of the fight
 			float		fHogVectorFrom = 900.0f;	// fight hogvector <d>
 			float		fHogShotAt = -100.0f;	// the last time a hog could shoot the player
 			float		fHogShooterAt = -100.0f;	// the last time a hog within 3000 could shoot the player
@@ -467,6 +488,34 @@ class CTestBot
 			float		fNoPatchUntil;	// after a refill that gave nothing, the walks wait for a low energy until this time
 		};
 		DefendData	m_Defend;
+		// defend: the damager of the player, and the fight against it (TestBotTargets.cpp).
+		struct DefendGuard
+		{
+			float		fDefendStart = -100.0f;
+			uint32		nHealth = 0;
+			uint32		nRequest = 0;
+			bool		bHurtPending = false;
+			bool		bAskedHurt = false;
+			float		fAskedAt = -100.0f;
+			std::string	sDamager;
+			LTVector	vDamager;
+			float		fDamagerDist = 0.0f;
+			float		fHurt = -100.0f;
+			bool		bNewHit = false;
+			std::vector<float>	aNoLineHits;	// the times of the hits from a damager with no line of fire
+			std::string	sLogged;
+			float		fLogged = -100.0f;
+			bool		bFighting = false;
+			float		fQuietUntil = -100.0f;
+			int			nFights = 0;
+			Command		fight;
+		};
+		DefendGuard	m_DefendGuard;
+		void	UpdateDefendHurt();
+		HOBJECT	DefendDamagerObject() const;
+		HOBJECT	DefendPreferDamager(Command& cmd, HOBJECT hTarget);
+		bool	DefendFightStep(Command& cmd, std::string& sResult, Status& eStatus);
+		bool	DefendFighting() const;
 		// The death count of each Finder from the server, and the game time when the bot saw it go up. A fake death
 		// (FakeDeath) resets the health in the same frame: only the count shows it. Kept from one fight to the next.
 		std::map<std::string, std::pair<int, float> >	m_mapFinderDeaths;
@@ -564,6 +613,15 @@ class CTestBot
 		bool	FocusNameMatches(const std::string& sName) const;
 		void	UpdateFocus(const std::string& sId, const ThreatInfo* pTarget);
 		Status	FocusEndsFight(std::string& sResult);
+		// fire at a character that cannot take damage now, and the damage of each shot (TestBotFocus.cpp).
+		Status	FireWhenHittable(Command& cmd, float fNow);
+		Status	FireDamageResult(Command& cmd, float fNow, std::string& sResult);
+		bool	FireChargeWaits(Command& cmd, float fNow);
+		// The Suffusion charge that hide and peek start: the fire key stays down until a fire releases it.
+		bool	StartCarryCharge(const std::string& sId, float fNow);
+		bool		m_bCarryCharge;
+		float		m_fCarryChargeStart;
+		std::string	TargetHoldReason(const std::string& sObject) const;
 		// The resource hog rule of the fights (TestBotHog.cpp).
 		void	ParseHogOption(const std::vector<std::string>& a);
 		bool	IsHog(const ThreatInfo& t);
@@ -588,8 +646,33 @@ class CTestBot
 		bool	HogSeesSpot(const LTVector& vFeet);
 		bool	HogRetreatTooLong(const std::string& sId, const std::string& sItem, float fLength);
 		std::vector<float>	m_afHogWithdraws;	// the times of the last hog withdraws
+		// The target choice of the fights and of defend (TestBotTargets.cpp).
+		struct TargetChoice
+		{
+			float		fFightStart = -100.0f;	// the fight of this data
+			std::string	sName;					// the AI of the target
+			float		fSince = -100.0f;		// the start of the time as the target with no loss of health
+			float		fHealth = -1.0f;
+			bool		bHardLogged = false;
+			int			nChanges = 0;
+			std::set<std::string>	setPressing;	// the AIs that hurt the player now, or can shoot it from near
+			std::map<std::string, float>	mapPressSeen;	// the last time that each AI was pressing
+		};
+		TargetChoice	m_Choice;
+		void	UpdatePressing(float fRadius);
+		bool	IsPressing(const ThreatInfo& t) const;
+		bool	IsHardTarget(const ThreatInfo& t) const;
+		const ThreatInfo*	EasyRival(const ThreatInfo& t) const;
+		float	TargetChoiceFactor(const ThreatInfo& t, bool bCurrent) const;
+		std::string	PressReason(const ThreatInfo& t) const;
+		void	NoteTargetChoice(const std::string& sId, const ThreatInfo* pBest);
 		Status	HogBudgetCommand(const std::vector<std::string>& a, std::string& sResult);
+		Status	HogTacticsCommand(const std::vector<std::string>& a, std::string& sResult);
+		int		HogTacticsWeapon(const std::string& sId);
+		bool	CanUseHogWeapon(int nWeapon, float fEnergy, int nShots) const;
+		bool	m_bHogTactics = false;	// hogtactics on: the weapon of the hog duels (TestBotHogs.cpp)
 		bool	m_bHogBudget = false;	// hogbudget on: the energy budget of the hog rule
+		float	m_fFallDamageCap = 0.0f;	// falls <health>: the most health that a planned drop can cost
 		float	m_fHogRetreatMax = 0.0f;	// hogbudget retreat <units>: the longest retreat walk while a hog is near (0: no limit)
 		Status	NoItemCommand(const std::vector<std::string>& a, std::string& sResult);
 		std::set<std::string>	m_setNoItems;	// noitem: the health and energy items that the fights skip
@@ -708,7 +791,17 @@ class CTestBot
 		int		ChooseWeapon(float fDist, bool bThreat) const;
 		// A shield IC (IC_Shield) blocks each disc: a hitscan weapon hits it.
 		bool	IsShieldIC(const ThreatInfo& t) const;
-		int		ChooseHitscanWeapon(float fDist) const;
+		// The power block mode (fight block, TestBotBlock.cpp).
+		float	PowerBlockDamage() const;
+		bool	PowerBlockKills(const ThreatInfo& t) const;
+		bool	IsBlockableThreat(const ThreatInfo& t) const;
+		bool	PowerBlockHoldsThrow(const std::string& sId, const ThreatInfo* pTarget, float fNow);
+		bool	PowerBlockKeepsDisc(const std::string& sId, const ThreatInfo* pTarget);
+		void	PowerBlockAim(const std::string& sId);
+		std::string	PowerBlockCounts() const;
+		int		ChooseHitscanWeapon(float fDist, float fArmor = 0.0f) const;
+		float	ShieldArmorNear(float fRadius) const;
+		int		ShieldVectorWeapon(const std::string& sId, float fDist, float fArmor, const std::string& sTarget);
 		int		ShieldFightWeapon(const std::string& sId, const ThreatInfo* pTarget, float fDist, int nInHand);
 		bool	ShieldShooterNear(float fRadius) const;
 		bool	ShooterNear(float fRadius) const;
@@ -726,7 +819,8 @@ class CTestBot
 		// The client copy of the permission sets of the player (IC_PSETS_ID), set 1 to 8.
 		bool					PlayerHasPSet(int nPSet) const;
 		// subs auto: the procedurals, the system memory and the ratings in the open subroutines screen. Returns the summary.
-		std::string				ApplySubsPlan(class CScreenSubroutines* pScreen, int eProfile, const std::string& sId);
+		// bProcStarted: a procedural started in this pass.
+		std::string				ApplySubsPlan(class CScreenSubroutines* pScreen, int eProfile, const std::string& sId, bool& bProcStarted);
 		std::string				InstalledSubsText() const;
 		// The energy of one shot of the weapon now, with its subroutines.
 		float					ShotEnergy(int nWeapon) const;
@@ -744,9 +838,12 @@ class CTestBot
 		float		m_fLastHurt;
 		float		m_fLastRetreat;
 		uint32		m_nSafeHealth;
+		bool		m_bImmuneWait;	// immune wait (the default): a fire at a character that cannot take damage now waits
 		bool		m_bReact;		// a hit on a walk or a wait starts a fight against the damager, also without "guard on"
 		float		m_fGuardRadius;
+		std::string	m_sGuardLeash;	// "guard on <radius> leash <units>": the leash of the guard fights (m10-04: a strafe into a trench corner)
 		std::string	m_sGuardFriendGap;	// "guard on <radius> friendgap <units>": the friend margin of the guard fights (m10-02: mp02 near the first fight)
+		bool		m_bBlockAll;	// "block on": every fight (fight, guard, react) takes the power block mode
 		bool		m_bGuardHold;	// "guard on <radius> hold": the guard fights take noretreat and nocover
 		bool		m_bGuardNoRezzer;	// "guard on <radius> norezzer": the guard fights go to no security rezzer
 		bool		m_bGuardDumps = false;	// "guard on <radius> dumps": after a guard fight with hits, take the core dumps with items that the player lacks
@@ -867,11 +964,40 @@ class CTestBot
 			uint32		nHealthStart = 0;
 		};
 		Holdout		m_Holdout;
+		// hide and peek (TestBotCover.cpp): a floor point out of, or in, the line of fire of an AI.
+		struct Hide
+		{
+			std::string	sAI;
+			std::vector<LTVector>	aPoints;
+			std::vector<LTVector>	aLinePoints;	// the feet, then the points, as sent in the last line request
+			std::string	sObject, sState;
+			float		fFor = 0.0f;
+			float		fEye = 0.0f;
+			bool		bEye = false;
+			float		fKeep = 600.0f;
+			LTVector	vAI = LTVector(0.0f, 0.0f, 0.0f);
+			LTVector	vEye = LTVector(0.0f, 0.0f, 0.0f);
+			uint32		nAIRequest = 0, nLineRequest = 0, nEndRequest = 0;
+			float		fPoll = -100.0f, fEndPoll = -100.0f, fLastLines = -1.0f;
+			float		fSeenTime = 0.0f;
+			int			nTarget = -1;
+			int			nMoves = 0;
+			int			nNoPoint = 0;
+			bool		bLoggedHidden = false, bLoggedNone = false, bLoggedUnder = false;
+			bool		bUnder = false;	// the AI cannot take damage now: it is under the ground
+			bool		bFleeing = false;	// no point, and the AI is nearer than keep: the player steps away
+			LTVector	vFlee = LTVector(0.0f, 0.0f, 0.0f);
+			bool		bCharge = false;	// charge: the fire key stays down for the next fire
+			uint32		nHealthStart = 0;
+		};
+		Hide		m_Hide;
+		Status	UpdateHide(Command& cmd, std::string& sResult);
 		// sweep <x> <y> <z> <radius> (TestBotSweep.cpp): kill each hostile AI of an area, room by room, and refill the
 		// health and the energy between the fights. tally: the kills and removals of the server count.
 		Status	UpdateSweep(Command& cmd, std::string& sResult);
 		void	StartSweepLine(const std::string& sId, const std::string& sLine, float fTimeout);
 		Status	UpdateTallyCommand(Command& cmd, std::string& sResult);
+		Status	UpdateZoneCommand(Command& cmd, std::string& sResult);
 		bool	SweepFighting() const;
 		struct Sweep
 		{
@@ -972,6 +1098,8 @@ class CTestBot
 			bool		bWalk = false;
 			bool		bFollow = false;	// follow: the walk goes to the floor under the live position of the Finder
 			bool		bBackOff = false;	// the player walks out of the blast radius of the Finder
+			float		fRange = 0.0f;		// range <n>: no fire farther than this; 0 is no limit
+			bool		bClosing = false;	// the Finder sees the player out of range: the follow walk goes on
 			uint32		nThreats = 0;
 			float		fPoll = -100.0f;
 		};
@@ -1177,6 +1305,7 @@ class CTestBot
 		void	TrackWalkIn(const LevelMsg& msg);
 		std::string	m_sWorld;
 		int			m_nWorldEntries;
+		bool		m_bMissionFailed;	// the failure screen showed; cleared at the next world entry
 		// The fixed world models of the server (staticwm), asked again after each world entry.
 		uint32		m_nFixedWMRequest;
 		int			m_nFixedWMEntry;

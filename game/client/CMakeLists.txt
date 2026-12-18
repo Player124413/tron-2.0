@@ -335,12 +335,14 @@ add_library(${PROJECT_NAME} SHARED
     TestBotDumpDetour.cpp
     TestBotDuplicate.cpp
     TestBotNearGoal.cpp
+    TestBotBlock.cpp
     TestBotBoss.cpp
     TestBotRide.cpp
     TestBotRideVia.cpp
     TestBotHoldout.cpp
     TestBotFightKeep.cpp
     TestBotFocus.cpp
+    TestBotTargets.cpp
     TestBotHog.cpp
     TestBotHogs.cpp
     TestBotAura.cpp
